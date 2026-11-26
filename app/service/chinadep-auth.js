@@ -2,8 +2,20 @@
 
 const { Service } = require('egg');
 
+function isSuccess(payload) {
+  return payload && (payload.code === 1 || payload.status === 1 || payload.status === '0000' || payload.success === true);
+}
+
+function isAuthFailure(payload) {
+  if (!payload) return false;
+  const code = String(payload.code || payload.status || '').toLowerCase();
+  if (code === '401' || code === '600' || code === 'unauthorized' || code === 'unauthenticated') return true;
+  const message = String(payload.msg || payload.message || '').toLowerCase();
+  return /(登录|登入|认证|授权|token|令牌|session).*(过期|失效|超时|无效|失败|不存在)|未(登录|授权|认证)|请先(登录|登入)/i.test(message);
+}
+
 class ChinadepAuthService extends Service {
-  getHeaders(deviceToken) {
+  getHeaders(deviceToken, token) {
     const { chinadep } = this.app.config;
     const headers = {
       accept: 'application/json, text/plain, */*',
@@ -12,10 +24,11 @@ class ChinadepAuthService extends Service {
       referer: `${chinadep.baseUrl}/`,
     };
     if (deviceToken) headers['Tencent-DeviceToken'] = deviceToken;
+    if (token) headers.Authorization = token;
     return headers;
   }
 
-  async request(url, data, deviceToken, method = 'POST') {
+  async request(url, data, deviceToken, method = 'POST', token) {
     const { app } = this;
     const { chinadep } = app.config;
     try {
@@ -24,7 +37,7 @@ class ChinadepAuthService extends Service {
         dataType: 'json',
         ...(method === 'POST' ? { contentType: 'json' } : {}),
         data,
-        headers: this.getHeaders(deviceToken),
+        headers: this.getHeaders(deviceToken, token),
         timeout: chinadep.requestTimeout,
         followRedirect: false,
       });
@@ -32,6 +45,25 @@ class ChinadepAuthService extends Service {
       app.logger.warn('[chinadep-auth] upstream request failed: %s', error.message);
       return null;
     }
+  }
+
+  async verifySession(credentials) {
+    const { chinadep } = this.app.config;
+    const response = await this.request(`${chinadep.baseUrl}/sm/api/customer/myInfo`, {}, credentials.deviceToken, 'GET', credentials.token);
+    const payload = response && response.data ? response.data : {};
+    const targetCode = String(payload.code || payload.status || '');
+    if (!response) return { ok: false, httpStatus: 502, status: 'upstream_unavailable', message: '目标登录状态服务不可用' };
+    if (targetCode === '401' || targetCode === '600') {
+      return { ok: false, httpStatus: 401, status: 'target_auth_expired', message: '目标平台登录已过期，请重新连接账号' };
+    }
+    if (isAuthFailure(payload)) {
+      return { ok: false, httpStatus: 401, status: 'target_auth_expired', message: payload.msg || payload.message || '目标平台登录已过期，请重新连接账号' };
+    }
+    if (response.status !== 200) return { ok: false, httpStatus: 502, status: 'upstream_error', message: '目标登录状态服务返回异常状态' };
+    if (!isSuccess(payload)) {
+      return { ok: false, httpStatus: 422, status: 'target_request_failed', message: payload.msg || payload.message || '目标平台拒绝了登录状态请求' };
+    }
+    return { ok: true, status: 'authenticated' };
   }
 
   normalizeLoginResponse(response, mobile) {

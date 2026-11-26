@@ -3,6 +3,32 @@
 const { Controller } = require('egg');
 
 class SettingsController extends Controller {
+  async notification() {
+    if (!this.ctx.session.platformUser) return this.unauthorized();
+    this.ctx.body = {
+      success: true,
+      settings: { prefix: await this.ctx.service.notification.getPrefix() },
+    };
+  }
+
+  async updateNotification() {
+    if (!this.ctx.session.platformUser) return this.unauthorized();
+    const input = this.ctx.request.body || {};
+    const prefix = typeof input.prefix === 'string' ? input.prefix.trim() : null;
+    if (prefix === null || prefix.length > 64 || /[\r\n]/.test(prefix)) {
+      this.ctx.status = 400;
+      this.ctx.body = { success: false, status: 'invalid_request', message: '通知前缀不能超过 64 个字符或包含换行' };
+      return;
+    }
+    const now = new Date().toISOString();
+    await new Promise((resolve, reject) => {
+      this.app.database.run(`INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      [ 'notification.prefix', prefix, now ], error => error ? reject(error) : resolve());
+    });
+    this.ctx.body = { success: true, settings: { prefix } };
+  }
+
   async index() {
     if (!this.ctx.session.platformUser) return this.unauthorized();
     const rows = await new Promise((resolve, reject) => {

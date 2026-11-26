@@ -1,7 +1,13 @@
 .app-content-header .container-fluid,
 .app-content > .container-fluid { max-width: 1440px; }
 .brand-mark { letter-spacing: .02em; }
+.app-header .container-fluid { min-height: 3.5rem; }
+.app-sidebar .sidebar-brand { min-height: 3.5rem; }
+.sidebar-menu .nav-link { display: flex; align-items: center; }
+.sidebar-menu .nav-link p { margin: 0; }
 .connection-card { min-height: 132px; }
+.connection-status-action { cursor: pointer; }
+.connection-status-action.badge { font-size: .75rem; }
 .status-dot { width: .55rem; height: .55rem; display: inline-block; border-radius: 50%; margin-right: .35rem; }
 .status-dot.online { background: #20c997; }
 .status-dot.offline { background: #adb5bd; }
@@ -12,6 +18,11 @@
 .modal .captcha-box { min-height: 90px; display: flex; align-items: center; justify-content: center; }
 .alert-list .alert { margin-bottom: .5rem; }
 .metric-card .metric-value { font-size: 1.75rem; font-weight: 600; }
+#salesTable .tabulator { font-size: .875rem; }
+#salesTable { width: 100%; min-width: 0; }
+#salesTable .tabulator { width: 100%; }
+#salesTable .tabulator-cell { white-space: normal; }
+#salesTable .tabulator-footer { padding-top: .75rem; }
 @media (max-width: 767.98px) {
   .app-content-header h3 { font-size: 1.15rem; }
   .table { min-width: 760px; }

@@ -50,5 +50,13 @@ module.exports = appInfo => {
     userAgent: process.env.CHINADEP_USER_AGENT || 'chinadep-watch/0.1',
   };
 
+  config.notification = {
+    enabled: process.env.FEISHU_ENABLED !== 'false',
+    feishuWebhookUrl: process.env.FEISHU_WEBHOOK_URL || '',
+    feishuSecret: process.env.FEISHU_SECRET || '',
+    feishuPrefix: process.env.FEISHU_PREFIX === undefined ? '【CHINADEP】' : process.env.FEISHU_PREFIX,
+    requestTimeout: Number(process.env.FEISHU_REQUEST_TIMEOUT || 10000),
+  };
+
   return config;
 };

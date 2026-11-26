@@ -4,6 +4,35 @@ const assert = require('assert');
 const ChinadepAssetsService = require('../../../app/service/chinadep-assets');
 
 describe('service.chinadepAssets', () => {
+  it('includes the linked monitor state when listing assets', async () => {
+    let query = '';
+    const app = {
+      database: {
+        all(sql, params, callback) {
+          query = sql;
+          callback(null, [{
+            id: 1,
+            targetAssetId: 75,
+            name: '测试资产',
+            enabled: 1,
+            monitorId: 9,
+            monitorEnabled: 1,
+            monitorAlertActive: 0,
+            monitorCurrentPrice: 88,
+          }]);
+        },
+      },
+    };
+    const service = new ChinadepAssetsService({ app });
+    const assets = await service.list();
+
+    assert(query.includes('LEFT JOIN asset_monitors'));
+    assert.equal(assets[0].monitorId, 9);
+    assert.equal(assets[0].monitorEnabled, true);
+    assert.equal(assets[0].monitorAlertActive, false);
+    assert.equal(assets[0].monitorCurrentPrice, 88);
+  });
+
   it('fetches and normalizes the target asset page', async () => {
     const app = {
       config: {
@@ -58,5 +87,18 @@ describe('service.chinadepAssets', () => {
     const result = await service.fetchPage({ token: 'expired' }, 1, 10);
     assert.equal(result.httpStatus, 401);
     assert.equal(result.status, 'target_auth_expired');
+  });
+
+  it('marks a connection expired when the target rejects its token', async () => {
+    let markedMobile = null;
+    const app = {
+      config: { chinadep: { baseUrl: 'https://m-math.chinadep.com', requestTimeout: 1000, userAgent: 'test-agent' } },
+      async curl() { return { status: 200, data: { code: 401, msg: '登录已超时' } }; },
+    };
+    const service = new ChinadepAssetsService({ app });
+    service.ctx = { service: { connectionStore: { markAuthExpired: async mobile => { markedMobile = mobile; } } } };
+    const result = await service.fetchPage({ token: 'expired', mobile: '13800138000' }, 1, 1);
+    assert.equal(result.status, 'target_auth_expired');
+    assert.equal(markedMobile, '13800138000');
   });
 });

@@ -131,4 +131,41 @@ describe('service.chinadepAuth', () => {
     assert.equal(result.body.status, 'challenge_required');
     assert.equal(result.body.challengeUrl, 'https://example.test/living-check');
   });
+
+  it('verifies a target session through the authenticated myInfo endpoint', async () => {
+    const app = {
+      config: { chinadep: { baseUrl: 'https://m-math.chinadep.com', requestTimeout: 1000, userAgent: 'test-agent' } },
+      async curl(url, options) {
+        app.lastRequest = { url, options };
+        return { status: 200, data: { code: 1, data: { id: 42 } } };
+      },
+    };
+    const service = new ChinadepAuthService({ app });
+    const result = await service.verifySession({ token: 'target-token', deviceToken: 'device-token' });
+    assert.equal(result.ok, true);
+    assert.equal(app.lastRequest.url, 'https://m-math.chinadep.com/sm/api/customer/myInfo');
+    assert.equal(app.lastRequest.options.headers.Authorization, 'target-token');
+  });
+
+  it('detects an expired target session through myInfo', async () => {
+    const app = {
+      config: { chinadep: { baseUrl: 'https://m-math.chinadep.com', requestTimeout: 1000, userAgent: 'test-agent' } },
+      async curl() { return { status: 200, data: { code: 401, msg: '登录已超时' } }; },
+    };
+    const service = new ChinadepAuthService({ app });
+    const result = await service.verifySession({ token: 'expired' });
+    assert.equal(result.status, 'target_auth_expired');
+    assert.equal(result.httpStatus, 401);
+  });
+
+  it('treats an auth-expired message as an expired session even with a non-401 code', async () => {
+    const app = {
+      config: { chinadep: { baseUrl: 'https://m-math.chinadep.com', requestTimeout: 1000, userAgent: 'test-agent' } },
+      async curl() { return { status: 200, data: { code: 0, msg: '登录已超时，请重新登录' } }; },
+    };
+    const service = new ChinadepAuthService({ app });
+    const result = await service.verifySession({ token: 'expired' });
+    assert.equal(result.status, 'target_auth_expired');
+    assert.equal(result.httpStatus, 401);
+  });
 });

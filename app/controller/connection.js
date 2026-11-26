@@ -3,6 +3,7 @@
 const { Controller } = require('egg');
 
 const MOBILE_PATTERN = /^1[3-9]\d{9}$/;
+const MASKED_MOBILE_PATTERN = /^1[3-9]\d{2,3}\*+\d{2}$/;
 
 class ConnectionController extends Controller {
   async list() {
@@ -13,6 +14,47 @@ class ConnectionController extends Controller {
     };
   }
 
+  async check() {
+    if (!this.ctx.session.platformUser) return this.unauthorized();
+    const results = await this.ctx.service.chinadepAssets.verifyAllConnections();
+    this.ctx.body = {
+      success: true,
+      status: 'checked',
+      results,
+      connections: await this.ctx.service.connectionStore.list(),
+    };
+  }
+
+  async loginInfo() {
+    if (!this.ctx.session.platformUser) return this.unauthorized();
+    const id = Number(this.ctx.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      this.ctx.status = 400;
+      this.ctx.body = { success: false, status: 'invalid_request', message: '账号 ID 不正确' };
+      return;
+    }
+    const mobile = await this.ctx.service.connectionStore.getLoginMobile(id);
+    if (!mobile) {
+      this.ctx.status = 404;
+      this.ctx.body = { success: false, status: 'not_found', message: '账号不存在' };
+      return;
+    }
+    this.ctx.body = { success: true, mobile };
+  }
+
+  async remove() {
+    if (!this.ctx.session.platformUser) return this.unauthorized();
+    const id = Number.parseInt(this.ctx.params.id, 10);
+    if (!Number.isInteger(id) || id < 1) {
+      this.ctx.status = 400;
+      this.ctx.body = { success: false, status: 'invalid_request', message: '账号 ID 不正确' };
+      return;
+    }
+    const result = await this.ctx.service.connectionStore.remove(id);
+    this.ctx.status = result.httpStatus;
+    this.ctx.body = result.body;
+  }
+
   async login() {
     const { ctx } = this;
     if (!ctx.session.platformUser) return this.unauthorized();
@@ -20,6 +62,7 @@ class ConnectionController extends Controller {
     const mobile = typeof body.mobile === 'string' ? body.mobile.trim() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     const deviceToken = typeof body.deviceToken === 'string' ? body.deviceToken.trim() : '';
+    const previousMobile = typeof body.previousMobile === 'string' ? body.previousMobile.trim() : '';
 
     if (!MOBILE_PATTERN.test(mobile)) {
       ctx.status = 400;
@@ -63,6 +106,8 @@ class ConnectionController extends Controller {
         connection = await ctx.service.connectionStore.saveAuthenticated({
           session: result.body.session,
           deviceToken: deviceToken || undefined,
+          mobile,
+          previousMobile: MASKED_MOBILE_PATTERN.test(previousMobile) ? previousMobile : undefined,
         });
       } catch (error) {
         ctx.app.logger.error('[connection] failed to persist password login: %s', error.message);
@@ -118,6 +163,7 @@ class ConnectionController extends Controller {
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     const livingCheckReturnUrl = typeof body.livingCheckReturnUrl === 'string' ? body.livingCheckReturnUrl.trim() : '';
     const deviceToken = typeof body.deviceToken === 'string' ? body.deviceToken.trim() : '';
+    const previousMobile = typeof body.previousMobile === 'string' ? body.previousMobile.trim() : '';
 
     if (!MOBILE_PATTERN.test(mobile)) {
       ctx.status = 400;
@@ -147,6 +193,8 @@ class ConnectionController extends Controller {
         connection = await ctx.service.connectionStore.saveAuthenticated({
           session: result.body.session,
           deviceToken: deviceToken || undefined,
+          mobile,
+          previousMobile: MASKED_MOBILE_PATTERN.test(previousMobile) ? previousMobile : undefined,
         });
       } catch (error) {
         ctx.app.logger.error('[connection] failed to persist SMS login: %s', error.message);

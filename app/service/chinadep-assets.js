@@ -18,6 +18,14 @@ function isSuccess(payload) {
   return payload && (payload.code === 1 || payload.status === 1 || payload.status === '0000' || payload.success === true);
 }
 
+function isAuthFailure(payload) {
+  if (!payload) return false;
+  const code = String(payload.code || payload.status || '').toLowerCase();
+  if (code === '401' || code === '600' || code === 'unauthorized' || code === 'unauthenticated') return true;
+  const message = String(payload.msg || payload.message || '');
+  return /(登录|登入|认证|授权|token|令牌|session).*(过期|失效|超时|无效|失败|不存在)|未(登录|授权|认证)|请先(登录|登入)/i.test(message);
+}
+
 class ChinadepAssetsService extends Service {
   headers(credentials) {
     const { chinadep } = this.app.config;
@@ -52,7 +60,10 @@ class ChinadepAssetsService extends Service {
 
     const payload = response && response.data ? response.data : {};
     const targetCode = String(payload.code || payload.status || '');
-    if (targetCode === '401' || targetCode === '600') {
+    if (targetCode === '401' || targetCode === '600' || isAuthFailure(payload)) {
+      if (credentials.mobile && this.ctx && this.ctx.service && this.ctx.service.connectionStore && this.ctx.service.connectionStore.markAuthExpired) {
+        await this.ctx.service.connectionStore.markAuthExpired(credentials.mobile);
+      }
       return { ok: false, httpStatus: 401, status: 'target_auth_expired', message: '目标平台登录已过期，请重新连接账号' };
     }
     if (!response || response.status !== 200) {
@@ -72,6 +83,39 @@ class ChinadepAssetsService extends Service {
     const available = asInteger(container.dataCount) || rows.length;
     const returnedPageSize = asInteger(container.pageSize) || pageSize;
     return { ok: true, rows, available, pageSize: returnedPageSize };
+  }
+
+  async verifyConnection(mobile) {
+    const credentials = await this.ctx.service.connectionStore.getCredentials(mobile);
+    if (!credentials) return { ok: false, status: 'target_auth_expired', message: '目标平台登录已过期，请重新连接账号' };
+    const result = await this.ctx.service.chinadepAuth.verifySession(credentials);
+    if (result.ok) {
+      await this.ctx.service.connectionStore.markVerified(mobile);
+      return { ok: true, status: 'authenticated' };
+    }
+    if (result.status === 'target_auth_expired' && this.ctx.service.connectionStore.markAuthExpired) {
+      await this.ctx.service.connectionStore.markAuthExpired(mobile, result.message);
+    } else if (this.ctx.service.connectionStore.markError) {
+      await this.ctx.service.connectionStore.markError(mobile, result.message);
+    }
+    return result;
+  }
+
+  async verifyAllConnections() {
+    const connections = this.ctx.service.connectionStore.listForVerification
+      ? await this.ctx.service.connectionStore.listForVerification()
+      : await this.ctx.service.connectionStore.list();
+    const results = [];
+    for (const connection of connections.filter(item => item.status !== 'expired')) {
+      try {
+        results.push({ mobile: connection.mobile, ...(await this.verifyConnection(connection.mobile)) });
+      } catch (error) {
+        this.app.logger.warn('[chinadep-assets] connection verification failed for %s: %s', connection.mobile, error.message);
+        if (this.ctx.service.connectionStore.markError) await this.ctx.service.connectionStore.markError(connection.mobile, '登录状态检查失败，请稍后重试');
+        results.push({ mobile: connection.mobile, ok: false, httpStatus: 502, status: 'upstream_unavailable', message: '登录状态检查失败，请稍后重试' });
+      }
+    }
+    return results;
   }
 
   normalize(row, connectionId, now) {
@@ -105,6 +149,11 @@ class ChinadepAssetsService extends Service {
     const credentials = await this.ctx.service.connectionStore.getCredentials(mobile);
     if (!credentials) {
       return { httpStatus: 400, body: { success: false, status: 'connection_required', message: '请先连接一个已登录的监控平台账号' } };
+    }
+    const sessionCheck = await this.ctx.service.chinadepAuth.verifySession(credentials);
+    if (!sessionCheck.ok) {
+      if (sessionCheck.status === 'target_auth_expired') await this.ctx.service.connectionStore.markAuthExpired(credentials.mobile, sessionCheck.message);
+      return { httpStatus: sessionCheck.httpStatus, body: { success: false, status: sessionCheck.status, message: sessionCheck.message } };
     }
 
     pageSize = Math.max(1, Math.min(MAX_PAGE_SIZE, Number(pageSize) || 50));
@@ -157,7 +206,7 @@ class ChinadepAssetsService extends Service {
          trade_start_time, trade_end_time, trade_board, show_status, raw_json,
          first_seen_at, last_synced_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(target_connection_id, target_asset_id) DO UPDATE SET
+        ON CONFLICT(target_asset_id) DO UPDATE SET
           name = excluded.name, issuer_name = excluded.issuer_name, issuer_id = excluded.issuer_id,
           assets_type_id = excluded.assets_type_id, assets_type_name = excluded.assets_type_name,
           assets_file_type_name = excluded.assets_file_type_name, cover_url = excluded.cover_url,
@@ -190,14 +239,23 @@ class ChinadepAssetsService extends Service {
       a.issue_time AS issueTime, a.trade_start_time AS tradeStartTime, a.trade_end_time AS tradeEndTime,
       a.trade_board AS tradeBoard, a.show_status AS showStatus, a.enabled, a.note,
       a.first_seen_at AS firstSeenAt, a.last_synced_at AS lastSyncedAt,
-      c.id AS connectionId, c.mobile AS connectionMobile
+      c.id AS connectionId, c.mobile AS connectionMobile,
+      m.id AS monitorId, m.enabled AS monitorEnabled, m.alert_active AS monitorAlertActive,
+      m.current_price AS monitorCurrentPrice, m.threshold_price AS monitorThresholdPrice,
+      m.price_mode AS monitorPriceMode, m.interval_seconds AS monitorIntervalSeconds
       FROM target_assets a JOIN target_connections c ON c.id = a.target_connection_id
+      LEFT JOIN asset_monitors m ON m.asset_id = a.id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY a.enabled DESC, a.updated_at DESC, a.id DESC`;
     return new Promise((resolve, reject) => {
       this.app.database.all(sql, params, (error, rows) => {
         if (error) return reject(error);
-        resolve(rows.map(row => ({ ...row, enabled: Boolean(row.enabled) })));
+        resolve(rows.map(row => ({
+          ...row,
+          enabled: Boolean(row.enabled),
+          monitorEnabled: row.monitorId === null ? null : Boolean(row.monitorEnabled),
+          monitorAlertActive: row.monitorId === null ? null : Boolean(row.monitorAlertActive),
+        })));
       });
     });
   }

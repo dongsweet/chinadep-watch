@@ -11,7 +11,7 @@
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
 <div class="app-wrapper">
   <nav class="app-header navbar navbar-expand bg-body"><div class="container-fluid"><a href="/accounts.html" class="navbar-brand brand-mark"><b>Chinadep</b> Watch</a><ul class="navbar-nav ms-auto align-items-center"><li class="nav-item me-2 text-muted small"><i class="bi bi-person-circle me-1"></i><span id="userName">-</span></li><li class="nav-item"><button id="logout" class="btn btn-link nav-link">退出登录</button></li></ul></div></nav>
-  <aside class="app-sidebar bg-dark shadow" data-bs-theme="dark"><div class="sidebar-brand"><a href="/accounts.html" class="brand-link"><span class="brand-text fw-light">资产监控平台</span></a></div><div class="sidebar-wrapper"><nav><ul class="nav sidebar-menu flex-column"><li class="nav-item"><a href="/accounts.html" class="nav-link" data-page="accounts"><i class="nav-icon bi bi-box-arrow-in-right"></i><p>平台登录</p></a></li><li class="nav-item"><a href="/products.html" class="nav-link" data-page="products"><i class="nav-icon bi bi-box-seam"></i><p>商品列表</p></a></li><li class="nav-item"><a href="/monitoring.html" class="nav-link" data-page="monitoring"><i class="nav-icon bi bi-bell"></i><p>价格监控</p></a></li></ul></nav></div></aside>
+  <aside class="app-sidebar bg-dark shadow" data-bs-theme="dark"><div class="sidebar-brand"><a href="/accounts.html" class="brand-link"><span class="brand-text fw-light">资产监控平台</span></a></div><div class="sidebar-wrapper"><nav><ul class="nav sidebar-menu flex-column"><li class="nav-item"><a href="/accounts.html" class="nav-link" data-page="accounts"><i class="nav-icon bi bi-box-arrow-in-right"></i><p>平台登录</p></a></li><li class="nav-item"><a href="/products.html" class="nav-link" data-page="products"><i class="nav-icon bi bi-box-seam"></i><p>商品列表</p></a></li><li class="nav-item"><a href="/monitoring.html" class="nav-link" data-page="monitoring"><i class="nav-icon bi bi-bell"></i><p>价格监控</p></a></li><li class="nav-item"><a href="/settings.html" class="nav-link" data-page="settings"><i class="nav-icon bi bi-gear"></i><p>系统设置</p></a></li></ul></nav></div></aside>
   <main class="app-main"><div class="app-content-header"><div class="container-fluid d-flex align-items-center justify-content-between"><h3 class="mb-0">平台登录</h3><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#targetLoginModal"><i class="bi bi-plus-lg me-1"></i>添加平台账号</button></div></div><div class="app-content"><div class="container-fluid">
     <div class="row g-3 mb-3"><div class="col-md-4"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">已连接账号</div><div id="connectionCount" class="metric-value">0</div></div></div></div><div class="col-md-4"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">最近登录</div><div id="lastLogin" class="metric-value fs-5">-</div></div></div></div><div class="col-md-4"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">登录方式</div><div class="metric-value fs-5">短信验证码</div></div></div></div></div>
     <div class="card"><div class="card-header d-flex align-items-center"><h3 class="card-title mb-0">监控平台账号</h3><button id="refreshConnections" class="btn btn-sm btn-outline-secondary ms-auto"><i class="bi bi-arrow-clockwise me-1"></i>刷新状态</button></div><div class="card-body"><div id="connectionMessage" class="small mb-3"></div><div id="connectionsList" class="row g-3"><div class="empty-state">正在加载账号状态...</div></div></div></div>
@@ -25,12 +25,15 @@
   const loginModalElement = document.getElementById('targetLoginModal');
   const loginModal = bootstrap.Modal.getOrCreateInstance(loginModalElement);
   const message = document.getElementById('targetLoginMessage');
+  const connectionMessage = document.getElementById('connectionMessage');
   const deviceToken = document.getElementById('deviceToken');
   let captchaReady = false;
   let captchaInstance = null;
   let smsTimer = null;
+  let previousMobile = '';
   deviceToken.value = localStorage.getItem('tdid') || '';
   function setMessage(text, type = 'muted') { message.textContent = text; message.className = `small text-${type}`; }
+  function setConnectionMessage(text, type = 'muted') { connectionMessage.textContent = text; connectionMessage.className = `small mb-3 text-${type}`; }
   function initCaptcha() {
     if (captchaReady) return;
     if (!window.initNECaptcha) { setMessage('图形验证组件加载失败，请刷新页面重试', 'danger'); return; }
@@ -38,21 +41,75 @@
   }
   loginModalElement.addEventListener('shown.bs.modal', initCaptcha);
   async function loadConnections() {
-    const response = await fetch('/api/connections'); if (!response.ok) return;
-    const data = await response.json(); const connections = data.connections || [];
+    try {
+      const { response, data } = await fetchJson('/api/connections');
+      if (!response.ok || !data.success) throw new Error(data.message || `账号列表加载失败（HTTP ${response.status}）`);
+      const connections = data.connections || [];
     document.getElementById('connectionCount').textContent = connections.length;
     document.getElementById('lastLogin').textContent = connections[0] ? formatDate(connections[0].lastLoginAt) : '-';
     const list = document.getElementById('connectionsList');
-    list.innerHTML = connections.length ? connections.map(item => `<div class="col-md-6"><div class="card connection-card h-100"><div class="card-body"><div class="d-flex align-items-center mb-2"><i class="bi bi-phone me-2 text-primary"></i><strong>${escapeHtml(item.mobile)}</strong><span class="badge text-bg-success ms-auto"><span class="status-dot online"></span>已登录</span></div><div class="text-muted small mb-2">昵称：${escapeHtml(item.nickName || '-')}</div><div class="text-muted small">最近登录：${formatDate(item.lastLoginAt)}</div><div class="text-muted small">状态更新时间：${formatDate(item.updatedAt)}</div></div></div></div>`).join('') : '<div class="empty-state">还没有连接监控平台账号，请点击右上角添加。</div>';
+      list.innerHTML = connections.length ? connections.map(item => {
+      const isAuthenticated = item.status === 'authenticated';
+      const isExpired = item.status === 'expired';
+      const statusLabel = isAuthenticated ? '已登录' : isExpired ? '登录已失效' : '状态检查失败';
+      const statusClass = isAuthenticated ? 'success' : 'danger';
+      const actionLabel = isAuthenticated ? '重新检查' : '验证并重新登录';
+      return `<div class="col-md-6"><div class="card connection-card h-100"><div class="card-body"><div class="d-flex align-items-center mb-2"><i class="bi bi-phone me-2 text-primary"></i><strong>${escapeHtml(item.mobile)}</strong><button type="button" class="badge text-bg-${statusClass} border-0 ms-auto connection-status-action" data-id="${item.id}" data-status="${escapeHtml(item.status)}" title="${actionLabel}"><span class="status-dot ${isAuthenticated ? 'online' : ''}"></span>${statusLabel}</button></div><div class="text-muted small mb-2">昵称：${escapeHtml(item.nickName || '-')}</div><div class="text-muted small">最近登录：${formatDate(item.lastLoginAt)}</div><div class="text-muted small">最近验证：${formatDate(item.lastVerifiedAt)}</div>${item.lastError ? `<div class="small text-danger mt-1">${escapeHtml(item.lastError)}</div>` : ''}</div><div class="card-footer bg-transparent border-0 pt-0 d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-primary connection-status-action" data-id="${item.id}" data-status="${escapeHtml(item.status)}"><i class="bi bi-shield-check me-1"></i>${actionLabel}</button><button type="button" class="btn btn-sm btn-outline-danger connection-delete" data-id="${item.id}" data-mobile="${escapeHtml(item.mobile)}"><i class="bi bi-trash me-1"></i>删除账号</button></div></div></div>`;
+      }).join('') : '<div class="empty-state">还没有连接监控平台账号，请点击右上角添加。</div>';
+      return true;
+    } catch (error) {
+      document.getElementById('connectionCount').textContent = '-';
+      document.getElementById('lastLogin').textContent = '-';
+      document.getElementById('connectionsList').innerHTML = '<div class="col-12"><div class="alert alert-danger mb-0">账号状态加载失败，请点击“刷新状态”重试。</div></div>';
+      setConnectionMessage(error.message || '账号状态加载失败，请重试', 'danger');
+      return false;
+    }
   }
+  function openLoginModal(mobile, maskedMobile = '') { previousMobile = maskedMobile || ''; const input = document.getElementById('targetMobile'); input.value = mobile || ''; input.placeholder = mobile ? '手机号' : '请输入完整手机号（账号记录已脱敏）'; document.getElementById('targetLoginModal').querySelector('.modal-title').textContent = mobile || maskedMobile ? '验证监控平台账号' : '登录监控平台账号'; if (!mobile && maskedMobile) setMessage('当前账号只保存了脱敏手机号，请补充完整手机号后获取验证码。', 'warning'); else setMessage(''); loginModal.show(); }
   function resetSmsForm() { document.getElementById('captchaValidate').value = ''; document.getElementById('sendSms').disabled = true; if (smsTimer) { clearInterval(smsTimer); smsTimer = null; } document.getElementById('sendSms').textContent = '获取短信验证码'; }
   document.getElementById('sendSms').addEventListener('click', async event => { const button = event.currentTarget; const mobile = document.getElementById('targetMobile').value.trim(); const validate = document.getElementById('captchaValidate').value; if (!/^1[3-9]\d{9}$/.test(mobile)) return setMessage('请输入正确的手机号', 'danger'); if (!validate) return setMessage('请先完成图形验证', 'warning'); button.disabled = true; let seconds = 60; smsTimer = setInterval(() => { seconds -= 1; button.textContent = `${seconds}s 后重新获取`; if (seconds <= 0) { clearInterval(smsTimer); smsTimer = null; button.disabled = false; button.textContent = '获取短信验证码'; } }, 1000); setMessage('正在发送短信验证码...', 'muted'); try { const { data } = await fetchJson('/api/connections/sms/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mobile, validate, deviceToken: deviceToken.value }) }); if (!data.success) { clearInterval(smsTimer); smsTimer = null; button.disabled = false; button.textContent = '获取短信验证码'; } setMessage(data.message || (data.success ? '短信验证码已发送' : '验证码发送失败'), data.success ? 'success' : 'danger'); } catch (error) { if (smsTimer) clearInterval(smsTimer); smsTimer = null; button.disabled = false; button.textContent = '获取短信验证码'; setMessage(error.message || '短信发送失败，请重试', 'danger'); } });
-  async function submitTargetLogin(url, formElement, successText) { const form = new FormData(formElement); setMessage('正在登录监控平台...', 'muted'); try { const { data } = await fetchJson(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(form)) }); if (data.status === 'challenge_required' && data.challengeUrl) { message.innerHTML = `需要完成验证：<a href="${escapeHtml(data.challengeUrl)}" target="_blank" rel="noreferrer">打开活体验证页面</a>`; message.className = 'small text-warning'; return; } setMessage(data.success ? successText : (data.message || '登录失败'), data.success ? 'success' : 'danger'); if (data.success) { formElement.reset(); deviceToken.value = localStorage.getItem('tdid') || ''; resetSmsForm(); await loadConnections(); setTimeout(() => loginModal.hide(), 500); } } catch (error) { setMessage(error.message || '登录失败，请重试', 'danger'); } }
+  async function submitTargetLogin(url, formElement, successText) { const form = Object.fromEntries(new FormData(formElement)); if (previousMobile) form.previousMobile = previousMobile; setMessage('正在登录监控平台...', 'muted'); try { const { data } = await fetchJson(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(form) }); if (data.status === 'challenge_required' && data.challengeUrl) { message.innerHTML = `需要完成验证：<a href="${escapeHtml(data.challengeUrl)}" target="_blank" rel="noreferrer">打开活体验证页面</a>`; message.className = 'small text-warning'; return; } setMessage(data.success ? successText : (data.message || '登录失败'), data.success ? 'success' : 'danger'); if (data.success) { formElement.reset(); previousMobile = ''; deviceToken.value = localStorage.getItem('tdid') || ''; resetSmsForm(); await loadConnections(); setTimeout(() => loginModal.hide(), 500); } } catch (error) { setMessage(error.message || '登录失败，请重试', 'danger'); } }
   document.getElementById('targetLoginForm').addEventListener('submit', event => { event.preventDefault(); submitTargetLogin('/api/connections/sms/login', event.currentTarget, '监控平台登录成功'); });
   document.getElementById('passwordLoginForm').addEventListener('submit', event => { event.preventDefault(); submitTargetLogin('/api/connections/login', event.currentTarget, '监控平台登录成功'); });
-  loginModalElement.addEventListener('hidden.bs.modal', () => { document.getElementById('targetLoginForm').reset(); document.getElementById('passwordLoginForm').reset(); deviceToken.value = localStorage.getItem('tdid') || ''; resetSmsForm(); setMessage(''); });
-  document.getElementById('refreshConnections').addEventListener('click', loadConnections);
-  requireAuth().then(user => { if (!user) return; initShell('accounts'); loadConnections(); });
+  loginModalElement.addEventListener('hidden.bs.modal', () => { document.getElementById('targetLoginForm').reset(); document.getElementById('passwordLoginForm').reset(); previousMobile = ''; document.getElementById('targetMobile').placeholder = '手机号'; document.getElementById('targetLoginModal').querySelector('.modal-title').textContent = '登录监控平台账号'; deviceToken.value = localStorage.getItem('tdid') || ''; resetSmsForm(); setMessage(''); });
+  async function checkConnections() {
+    const button = document.getElementById('refreshConnections');
+    button.disabled = true;
+    setConnectionMessage('正在检查目标平台登录状态...', 'muted');
+    try {
+      const { data } = await fetchJson('/api/connections/check', { method: 'POST' }, 30000);
+      if (!data.success) throw new Error(data.message || '登录状态检查失败');
+      if (await loadConnections()) setConnectionMessage('登录状态已更新。', 'success');
+    } catch (error) {
+      setConnectionMessage(error.message || '登录状态检查失败', 'danger');
+    } finally {
+      button.disabled = false;
+    }
+  }
+  document.getElementById('refreshConnections').addEventListener('click', checkConnections);
+  document.getElementById('connectionsList').addEventListener('click', async event => {
+    const deleteButton = event.target.closest('.connection-delete');
+    if (deleteButton) {
+      if (!window.confirm(`确定删除账号 ${deleteButton.dataset.mobile}？该账号关联的资产、交易缓存和价格监控也会被删除。`)) return;
+      deleteButton.disabled = true;
+      try {
+        const { response, data } = await fetchJson('/api/connections/' + deleteButton.dataset.id, { method: 'DELETE' });
+        if (!response.ok || !data.success) throw new Error(data.message || '删除账号失败');
+        setConnectionMessage(`账号已删除，同时清理 ${data.deletedAssets || 0} 项关联资产。`, 'success');
+        await loadConnections();
+      } catch (error) {
+        deleteButton.disabled = false;
+        setConnectionMessage(error.message || '删除账号失败，请重试', 'danger');
+      }
+      return;
+    }
+    const button = event.target.closest('.connection-status-action');
+    if (!button) return;
+    if (button.dataset.status === 'authenticated') return checkConnections();
+    try { const { response, data } = await fetchJson('/api/connections/' + button.dataset.id + '/login-info'); if (!response.ok || !data.success) throw new Error(data.message || '无法读取账号信息'); const storedMobile = data.mobile || ''; openLoginModal(/\*/.test(storedMobile) ? '' : storedMobile, storedMobile); } catch (error) { setConnectionMessage(error.message || '无法读取账号信息，请手动输入手机号', 'danger'); openLoginModal('', ''); }
+  });
+  loginModalElement.addEventListener('show.bs.modal', () => { if (!document.getElementById('targetMobile').value) document.getElementById('targetMobile').focus(); });
+  requireAuth().then(async user => { if (!user) return; initShell('accounts'); await loadConnections(); await checkConnections(); setInterval(loadConnections, 30000); });
 </script>
 </body>
 </html>

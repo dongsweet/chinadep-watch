@@ -22,6 +22,10 @@ class DashboardController extends Controller {
   async monitoringPage() {
     this.ctx.redirect('/monitoring.html');
   }
+
+  async settingsPage() {
+    this.ctx.redirect('/settings.html');
+  }
 }
 
 module.exports = DashboardController;
