@@ -1,6 +1,8 @@
 'use strict';
 
 const { Service } = require('egg');
+const { normalizeTargetGoodsName } = require('../lib/variant-scope');
+const { isBuyableListing } = require('../lib/listing-state');
 
 const MAX_PAGE_SIZE = 100;
 const MAX_PAGES = 100;
@@ -141,14 +143,17 @@ class ChinadepAssetsService extends Service {
       tradeBoard: asInteger(row.tradeBoard),
       showStatus: asInteger(row.showStatus),
       rawJson: JSON.stringify(row),
+      goodsNames: Array.isArray(row.goodsNames)
+        ? row.goodsNames.map(name => String(name || '').trim()).filter(Boolean)
+        : [],
       now,
     };
   }
 
-  async sync({ mobile, pageSize = 50 }) {
-    const credentials = await this.ctx.service.connectionStore.getCredentials(mobile);
+  async sync({ pageSize = 50 }) {
+    const credentials = await this.ctx.service.connectionStore.getCredentialsForRole('query');
     if (!credentials) {
-      return { httpStatus: 400, body: { success: false, status: 'connection_required', message: '请先连接一个已登录的监控平台账号' } };
+      return { httpStatus: 400, body: { success: false, status: 'query_connection_required', message: '请指定一个状态正常的查询账号' } };
     }
     const sessionCheck = await this.ctx.service.chinadepAuth.verifySession(credentials);
     if (!sessionCheck.ok) {
@@ -168,7 +173,8 @@ class ChinadepAssetsService extends Service {
       for (const row of result.rows) {
         const asset = this.normalize(row, credentials.id, now);
         if (!asset.targetAssetId) continue;
-        await this.upsert(asset);
+        const assetId = await this.upsert(asset);
+        await this.syncVariants(assetId, asset.goodsNames, asset.name, now);
         synced += 1;
       }
       const pageSizeFromResponse = result.pageSize || pageSize;
@@ -207,6 +213,7 @@ class ChinadepAssetsService extends Service {
          first_seen_at, last_synced_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(target_asset_id) DO UPDATE SET
+          target_connection_id = excluded.target_connection_id,
           name = excluded.name, issuer_name = excluded.issuer_name, issuer_id = excluded.issuer_id,
           assets_type_id = excluded.assets_type_id, assets_type_name = excluded.assets_type_name,
           assets_file_type_name = excluded.assets_file_type_name, cover_url = excluded.cover_url,
@@ -218,15 +225,35 @@ class ChinadepAssetsService extends Service {
           last_synced_at = excluded.last_synced_at, updated_at = excluded.updated_at`, params,
       error => error ? reject(error) : resolve());
     });
+    const row = await new Promise((resolve, reject) => {
+      this.app.database.get('SELECT id FROM target_assets WHERE target_asset_id = ?', [asset.targetAssetId],
+        (error, result) => error ? reject(error) : resolve(result));
+    });
+    return row.id;
+  }
+
+  async syncVariants(assetId, goodsNames, assetName, now) {
+    const names = [ ...new Set((goodsNames && goodsNames.length ? goodsNames : [ assetName ])
+      .map(name => normalizeTargetGoodsName(name)).filter(Boolean)) ];
+    for (const name of names) {
+      await new Promise((resolve, reject) => {
+        this.app.database.run(`INSERT INTO asset_variants
+          (asset_id, target_goods_name, first_seen_at, last_synced_at)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(asset_id, target_goods_name) DO UPDATE SET last_synced_at = excluded.last_synced_at`,
+        [ assetId, name, now, now ], error => error ? reject(error) : resolve());
+      });
+    }
   }
 
   async list({ query = '', enabled } = {}) {
     const params = [];
     const where = [];
     if (query) {
-      where.push('(a.name LIKE ? OR a.issuer_name LIKE ? OR a.assets_type_name LIKE ?)');
+      where.push(`(a.name LIKE ? OR a.issuer_name LIKE ? OR a.assets_type_name LIKE ?
+        OR EXISTS (SELECT 1 FROM asset_variants v WHERE v.asset_id = a.id AND v.target_goods_name LIKE ?))`);
       const pattern = `%${query}%`;
-      params.push(pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, pattern);
     }
     if (enabled === true || enabled === false) {
       where.push('a.enabled = ?');
@@ -242,21 +269,58 @@ class ChinadepAssetsService extends Service {
       c.id AS connectionId, c.mobile AS connectionMobile,
       m.id AS monitorId, m.enabled AS monitorEnabled, m.alert_active AS monitorAlertActive,
       m.current_price AS monitorCurrentPrice, m.threshold_price AS monitorThresholdPrice,
-      m.price_mode AS monitorPriceMode, m.interval_seconds AS monitorIntervalSeconds
-      FROM target_assets a JOIN target_connections c ON c.id = a.target_connection_id
-      LEFT JOIN asset_monitors m ON m.asset_id = a.id
+      m.price_mode AS monitorPriceMode, m.interval_seconds AS monitorIntervalSeconds,
+      m.target_goods_name AS monitorTargetGoodsName,
+      (SELECT COUNT(*) FROM asset_monitors monitor_count WHERE monitor_count.asset_id = a.id) AS monitorCount
+      FROM target_assets a LEFT JOIN target_connections c ON c.id = a.target_connection_id
+      LEFT JOIN asset_monitors m ON m.asset_id = a.id AND m.target_goods_name IS NULL
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY a.enabled DESC, a.updated_at DESC, a.id DESC`;
-    return new Promise((resolve, reject) => {
-      this.app.database.all(sql, params, (error, rows) => {
-        if (error) return reject(error);
-        resolve(rows.map(row => ({
-          ...row,
-          enabled: Boolean(row.enabled),
-          monitorEnabled: row.monitorId === null ? null : Boolean(row.monitorEnabled),
-          monitorAlertActive: row.monitorId === null ? null : Boolean(row.monitorAlertActive),
-        })));
-      });
+    const rows = await new Promise((resolve, reject) => {
+      this.app.database.all(sql, params, (error, result) => error ? reject(error) : resolve(result));
+    });
+    const variants = await new Promise((resolve, reject) => {
+      this.app.database.all('SELECT asset_id AS assetId, target_goods_name AS targetGoodsName FROM asset_variants ORDER BY target_goods_name',
+        [], (error, result) => error ? reject(error) : resolve(result));
+    });
+    const snapshots = await new Promise((resolve, reject) => {
+      this.app.database.all(`SELECT asset_id AS assetId, fetched_at AS fetchedAt,
+        listings_json AS listingsJson FROM market_snapshots`, [],
+      (error, result) => error ? reject(error) : resolve(result));
+    });
+    const variantsByAsset = new Map();
+    for (const variant of variants) {
+      if (!variantsByAsset.has(variant.assetId)) variantsByAsset.set(variant.assetId, []);
+      variantsByAsset.get(variant.assetId).push(variant.targetGoodsName);
+    }
+    const snapshotsByAsset = new Map(snapshots.map(snapshot => [ snapshot.assetId, snapshot ]));
+    return rows.map(row => {
+      const snapshot = snapshotsByAsset.get(row.id);
+      let listings = [];
+      try { listings = snapshot ? JSON.parse(snapshot.listingsJson || '[]') : []; } catch (error) { listings = []; }
+      const priceMode = row.monitorPriceMode === 'unit' ? 'unit' : 'total';
+      const buyable = listings.filter(listing =>
+        isBuyableListing(listing, priceMode) && Number.isFinite(Number(listing.listedPrice)));
+      const ranked = buyable
+        .map(listing => ({
+          ...listing,
+          buyPrice: priceMode === 'unit' ? listing.unitPrice : listing.listedPrice,
+        }))
+        .filter(listing => Number.isFinite(listing.buyPrice))
+        .sort((left, right) => left.buyPrice - right.buyPrice);
+      const best = ranked[0] || null;
+      return {
+        ...row,
+        enabled: Boolean(row.enabled),
+        variants: variantsByAsset.get(row.id) || [],
+        monitorEnabled: row.monitorId === null ? null : Boolean(row.monitorEnabled),
+        monitorAlertActive: row.monitorId === null ? null : Boolean(row.monitorAlertActive),
+        buyNowPrice: best ? best.buyPrice : null,
+        buyNowPriceMode: priceMode,
+        buyNowListingId: best ? Number(best.goodsChainId || best.id) : null,
+        buyNowGoodsName: best ? best.goodsName : null,
+        buyNowSnapshotAt: snapshot ? snapshot.fetchedAt : null,
+      };
     });
   }
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const { Service } = require('egg');
+const { matchesTargetGoodsName } = require('../lib/variant-scope');
 
 const MAX_PAGE_SIZE = 100;
 const MAX_PAGE_COUNT = 1000;
@@ -48,7 +49,7 @@ class ChinadepSalesService extends Service {
         a.target_connection_id AS connectionId, a.issue_count AS issueCount,
         a.trade_board AS tradeBoard, a.raw_json AS rawJson,
         c.mobile AS connectionMobile, c.status AS connectionStatus
-        FROM target_assets a JOIN target_connections c ON c.id = a.target_connection_id
+        FROM target_assets a LEFT JOIN target_connections c ON c.id = a.target_connection_id
         WHERE a.id = ?`, [assetId], (error, row) => error ? reject(error) : resolve(row));
     });
   }
@@ -258,9 +259,9 @@ class ChinadepSalesService extends Service {
       }
     }
 
-    const credentials = await this.ctx.service.connectionStore.getCredentials(asset.connectionMobile);
+    const credentials = await this.ctx.service.connectionStore.getCredentialsForRole('query');
     if (!credentials) {
-      return { httpStatus: 401, body: { success: false, status: 'target_auth_expired', message: '目标平台登录已过期，请重新连接账号' } };
+      return { httpStatus: 401, body: { success: false, status: 'query_connection_required', message: '请指定一个状态正常的查询账号' } };
     }
     if (!skipSessionCheck) {
       const sessionCheck = await this.ctx.service.chinadepAuth.verifySession(credentials);
@@ -299,11 +300,15 @@ class ChinadepSalesService extends Service {
     };
   }
 
-  async currentPriceSnapshot(assetId, { pageSize = MAX_PAGE_SIZE, intervalMs = MONITOR_PAGE_INTERVAL_MS } = {}) {
+  async currentPriceSnapshot(assetId, {
+    pageSize = MAX_PAGE_SIZE,
+    intervalMs = MONITOR_PAGE_INTERVAL_MS,
+    targetGoodsName = null,
+  } = {}) {
     const asset = await this.findAsset(assetId);
     if (!asset) return { ok: false, httpStatus: 404, status: 'not_found', message: '资产不存在' };
-    const credentials = await this.ctx.service.connectionStore.getCredentials(asset.connectionMobile);
-    if (!credentials) return { ok: false, httpStatus: 401, status: 'target_auth_expired', message: '目标平台登录已过期，请重新连接账号' };
+    const credentials = await this.ctx.service.connectionStore.getCredentialsForRole('query');
+    if (!credentials) return { ok: false, httpStatus: 401, status: 'query_connection_required', message: '请指定一个状态正常的查询账号' };
     const sessionCheck = await this.ctx.service.chinadepAuth.verifySession(credentials);
     if (!sessionCheck.ok) {
       if (sessionCheck.status === 'target_auth_expired' && this.ctx.service.connectionStore.markAuthExpired) await this.ctx.service.connectionStore.markAuthExpired(credentials.mobile, sessionCheck.message);
@@ -340,16 +345,19 @@ class ChinadepSalesService extends Service {
       if (intervalMs > 0) await new Promise(resolve => setTimeout(resolve, intervalMs));
     }
 
-    const totalPrices = rows.map(row => row.listedPrice).filter(value => typeof value === 'number' && Number.isFinite(value));
-    const unitPrices = rows.map(row => row.unitPrice).filter(value => typeof value === 'number' && Number.isFinite(value));
+    const filteredRows = rows.filter(row => matchesTargetGoodsName(targetGoodsName, row.goodsName));
+    const totalPrices = filteredRows.map(row => row.listedPrice).filter(value => typeof value === 'number' && Number.isFinite(value));
+    const unitPrices = filteredRows.map(row => row.unitPrice).filter(value => typeof value === 'number' && Number.isFinite(value));
     return {
       ok: true,
+      targetGoodsName,
       totalPrice: totalPrices.length ? Math.min(...totalPrices) : null,
       unitPrice: unitPrices.length ? Math.min(...unitPrices) : null,
-      listingCount: rows.length,
+      listingCount: filteredRows.length,
       totalListings: total,
       pages,
       fetchedAt,
+      listings: filteredRows,
     };
   }
 }

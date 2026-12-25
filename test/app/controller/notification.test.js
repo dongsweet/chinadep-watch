@@ -62,4 +62,38 @@ describe('notification endpoints', () => {
       .send({ prefix: 'bad\nvalue' })
       .expect(400);
   });
+
+  it('reads updates and validates the configurable market scan window', async () => {
+    const cookie = await loginCookie();
+    const defaults = await app.httpRequest()
+      .put('/api/settings/market-schedule')
+      .set('Cookie', cookie)
+      .send({ enabled: true, timezone: 'Asia/Shanghai', startTime: '08:50', endTime: '18:10' })
+      .expect(200);
+    assert.equal(defaults.body.schedule.timezone, 'Asia/Shanghai');
+    assert.equal(defaults.body.schedule.startTime, '08:50');
+    assert.equal(defaults.body.schedule.endTime, '18:10');
+
+    const before = await app.httpRequest()
+      .get('/api/settings/market-schedule')
+      .set('Cookie', cookie)
+      .expect(200);
+    assert.equal(before.body.schedule.startTime, '08:50');
+    assert.equal(before.body.schedule.endTime, '18:10');
+
+    const updated = await app.httpRequest()
+      .put('/api/settings/market-schedule')
+      .set('Cookie', cookie)
+      .send({ enabled: true, timezone: 'Asia/Shanghai', startTime: '09:00', endTime: '17:30' })
+      .expect(200);
+    assert.equal(updated.body.schedule.startTime, '09:00');
+    assert.equal(updated.body.schedule.endTime, '17:30');
+    assert.match(updated.body.schedule.localTime, /^\d{2}:\d{2}$/);
+
+    await app.httpRequest()
+      .put('/api/settings/market-schedule')
+      .set('Cookie', cookie)
+      .send({ enabled: true, timezone: 'Asia/Shanghai', startTime: '10:00', endTime: '10:00' })
+      .expect(400);
+  });
 });

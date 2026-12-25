@@ -29,6 +29,34 @@ class SettingsController extends Controller {
     this.ctx.body = { success: true, settings: { prefix } };
   }
 
+  async marketSchedule() {
+    if (!this.ctx.session.platformUser) return this.unauthorized();
+    this.ctx.body = { success: true, schedule: await this.ctx.service.marketSchedule.status() };
+  }
+
+  async updateMarketSchedule() {
+    if (!this.ctx.session.platformUser) return this.unauthorized();
+    const input = this.ctx.request.body || {};
+    try {
+      const schedule = await this.ctx.service.marketSchedule.update({
+        enabled: input.enabled,
+        timezone: input.timezone,
+        startTime: input.startTime,
+        endTime: input.endTime,
+      });
+      this.ctx.body = {
+        success: true,
+        schedule: {
+          ...await this.ctx.service.marketSchedule.status(),
+          ...schedule,
+        },
+      };
+    } catch (error) {
+      this.ctx.status = 400;
+      this.ctx.body = { success: false, status: 'invalid_request', message: error.message };
+    }
+  }
+
   async index() {
     if (!this.ctx.session.platformUser) return this.unauthorized();
     const rows = await new Promise((resolve, reject) => {

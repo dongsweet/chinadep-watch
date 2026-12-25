@@ -8,21 +8,226 @@
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary"><div class="app-wrapper">
   <nav class="app-header navbar navbar-expand bg-body"><div class="container-fluid"><a href="/accounts.html" class="navbar-brand brand-mark"><b>Chinadep</b> Watch</a><ul class="navbar-nav ms-auto align-items-center"><li class="nav-item me-2 text-muted small"><i class="bi bi-person-circle me-1"></i><span id="userName">-</span></li><li class="nav-item"><button id="logout" class="btn btn-link nav-link">退出登录</button></li></ul></div></nav>
   <aside class="app-sidebar bg-dark shadow" data-bs-theme="dark"><div class="sidebar-brand"><a href="/accounts.html" class="brand-link"><span class="brand-text fw-light">资产监控平台</span></a></div><div class="sidebar-wrapper"><nav><ul class="nav sidebar-menu flex-column"><li class="nav-item"><a href="/accounts.html" class="nav-link" data-page="accounts"><i class="nav-icon bi bi-box-arrow-in-right"></i><p>平台登录</p></a></li><li class="nav-item"><a href="/products.html" class="nav-link" data-page="products"><i class="nav-icon bi bi-box-seam"></i><p>商品列表</p></a></li><li class="nav-item"><a href="/monitoring.html" class="nav-link" data-page="monitoring"><i class="nav-icon bi bi-bell"></i><p>价格监控</p></a></li><li class="nav-item"><a href="/settings.html" class="nav-link" data-page="settings"><i class="nav-icon bi bi-gear"></i><p>系统设置</p></a></li></ul></nav></div></aside>
-  <main class="app-main"><div class="app-content-header"><div class="container-fluid"><h3 class="mb-0">系统设置</h3></div></div><div class="app-content"><div class="container-fluid">
-    <div class="row g-3"><div class="col-xl-7"><div class="card"><div class="card-header"><h3 class="card-title mb-0">通知设置</h3></div><div class="card-body"><form id="notificationForm"><div class="mb-3"><label for="notificationPrefix" class="form-label">通知前缀</label><input id="notificationPrefix" class="form-control" maxlength="64" placeholder="例如：【CHINADEP】"><div class="form-text">所有飞书测试消息和价格告警都会自动加上此前缀；留空可关闭前缀。</div></div><div id="notificationFormMessage" class="small mb-3"></div><button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>保存通知设置</button></form></div></div></div><div class="col-xl-5"><div class="card"><div class="card-header d-flex align-items-center"><h3 class="card-title mb-0">飞书通道</h3><span id="notificationBadge" class="badge text-bg-secondary ms-2">读取中</span></div><div class="card-body"><div id="notificationMessage" class="small text-muted mb-3">正在读取通知服务状态...</div><button id="testNotification" class="btn btn-outline-primary" type="button" disabled><i class="bi bi-send me-1"></i>发送测试通知</button><div class="form-text mt-3">Webhook 地址和签名密钥由服务端环境变量管理，页面不会显示密钥。</div></div></div></div></div>
-  </div></div></main>
+  <main class="app-main">
+    <div class="app-content-header"><div class="container-fluid"><h3 class="mb-0">系统设置</h3></div></div>
+    <div class="app-content"><div class="container-fluid">
+      <div class="settings-stack">
+        <section class="card">
+          <div class="card-header d-flex align-items-center flex-wrap gap-2">
+            <h3 class="card-title mb-0">通知设置</h3>
+            <span id="notificationBadge" class="badge text-bg-secondary">读取中</span>
+            <span id="browserNotificationBadge" class="badge text-bg-secondary">读取中</span>
+          </div>
+          <div class="card-body">
+            <div class="row g-4">
+              <div class="col-xl-4">
+                <form id="notificationForm" class="h-100 d-flex flex-column">
+                  <label for="notificationPrefix" class="form-label">通知前缀</label>
+                  <input id="notificationPrefix" class="form-control" maxlength="64" placeholder="例如：【CHINADEP】">
+                  <div class="form-text">飞书测试消息和价格告警会自动加上此前缀；留空可关闭前缀。</div>
+                  <div id="notificationFormMessage" class="small mt-2"></div>
+                  <button class="btn btn-primary mt-auto align-self-start" type="submit"><i class="bi bi-check-lg me-1"></i>保存前缀</button>
+                </form>
+              </div>
+              <div class="col-xl-4">
+                <div class="settings-channel h-100">
+                  <div class="settings-channel-title"><i class="bi bi-send text-primary"></i><span>飞书通道</span></div>
+                  <div id="notificationMessage" class="small text-muted flex-grow-1">正在读取通知服务状态...</div>
+                  <button id="testNotification" class="btn btn-outline-primary w-100" type="button" disabled><i class="bi bi-send me-1"></i>发送飞书测试通知</button>
+                </div>
+              </div>
+              <div class="col-xl-4">
+                <div class="settings-channel h-100">
+                  <div class="settings-channel-title"><i class="bi bi-bell text-primary"></i><span>浏览器提醒</span></div>
+                  <div id="browserNotificationMessage" class="small text-muted flex-grow-1">浏览器提醒需要当前标签页保持打开，并由浏览器授权。</div>
+                  <button id="testBrowserNotification" class="btn btn-outline-primary w-100" type="button"><i class="bi bi-bell me-1"></i>发送浏览器测试通知</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-text mt-4"><i class="bi bi-info-circle me-1"></i>浏览器测试会同时显示页面提示和系统通知；飞书密钥由服务端环境变量管理。</div>
+            <hr class="my-4">
+            <form id="marketScheduleForm">
+              <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fs-6 fw-semibold mb-0"><i class="bi bi-clock-history me-1 text-primary"></i>监控运行时段</h4>
+                <span id="marketScheduleBadge" class="badge text-bg-secondary">读取中</span>
+                <span id="marketScheduleLocalTime" class="small text-muted"></span>
+              </div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                  <div class="form-check form-switch mb-2">
+                    <input id="marketScheduleEnabled" class="form-check-input" type="checkbox" checked>
+                    <label class="form-check-label" for="marketScheduleEnabled">启用时段限制</label>
+                  </div>
+                  <div class="form-text">关闭后全天扫描</div>
+                </div>
+                <div class="col-md-2">
+                  <label for="marketScheduleStart" class="form-label">开始时间</label>
+                  <input id="marketScheduleStart" class="form-control" type="time" value="08:50" required>
+                </div>
+                <div class="col-md-2">
+                  <label for="marketScheduleEnd" class="form-label">结束时间</label>
+                  <input id="marketScheduleEnd" class="form-control" type="time" value="18:10" required>
+                </div>
+                <div class="col-md-3">
+                  <label for="marketScheduleTimezone" class="form-label">时区</label>
+                  <input id="marketScheduleTimezone" class="form-control" value="Asia/Shanghai" required>
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>保存时段</button>
+                </div>
+              </div>
+              <div id="marketScheduleMessage" class="small mt-2"></div>
+              <div class="form-text mt-1">时段外不会请求目标平台行情或检查账号状态；“立即检查价格”仍可手动执行。</div>
+            </form>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header"><h3 class="card-title mb-0">控制台密码</h3></div>
+          <div class="card-body">
+            <form id="passwordForm">
+              <div class="row g-3 align-items-end">
+                <div class="col-lg-4">
+                  <label for="currentPassword" class="form-label">当前密码</label>
+                  <input id="currentPassword" class="form-control" type="password" autocomplete="current-password" required>
+                </div>
+                <div class="col-lg-3">
+                  <label for="newPassword" class="form-label">新密码</label>
+                  <input id="newPassword" class="form-control" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+                </div>
+                <div class="col-lg-3">
+                  <label for="confirmPassword" class="form-label">确认新密码</label>
+                  <input id="confirmPassword" class="form-control" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+                </div>
+                <div class="col-lg-2 d-grid">
+                  <button class="btn btn-primary" type="submit"><i class="bi bi-shield-lock me-1"></i>修改密码</button>
+                </div>
+              </div>
+              <div id="passwordFormMessage" class="small mt-3"></div>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div></div>
+  </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script><script src="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-beta3/dist/js/adminlte.min.js"></script><script src="/console.js"></script>
 <script>
-  const { fetchJson, requireAuth, initShell } = ConsoleApp;
+  const { fetchJson, requireAuth, initShell, browserNotificationState, sendBrowserTestNotification } = ConsoleApp;
   const prefixInput = document.getElementById('notificationPrefix');
   const formMessage = document.getElementById('notificationFormMessage');
   const channelMessage = document.getElementById('notificationMessage');
   const testButton = document.getElementById('testNotification');
   function setFormMessage(text, type = 'muted') { formMessage.className = 'small mb-3 text-' + type; formMessage.textContent = text; }
   function renderChannelStatus(notification) { const badge = document.getElementById('notificationBadge'); testButton.disabled = !notification.configured; if (!notification.enabled) { badge.className = 'badge text-bg-secondary ms-2'; badge.textContent = '已停用'; channelMessage.className = 'small text-muted mb-3'; channelMessage.textContent = '飞书通知已停用，请设置 FEISHU_ENABLED=true 后重启服务。'; return; } if (!notification.configured) { badge.className = 'badge text-bg-warning ms-2'; badge.textContent = '未配置'; channelMessage.className = 'small text-warning mb-3'; channelMessage.textContent = '尚未配置飞书机器人 Webhook，请设置 FEISHU_WEBHOOK_URL 后重启服务。'; return; } badge.className = 'badge text-bg-success ms-2'; badge.textContent = notification.signed ? '已配置（签名）' : '已配置'; channelMessage.className = 'small text-success mb-3'; channelMessage.textContent = '后台告警会直接推送到飞书，浏览器无需保持打开。'; }
-  async function loadSettings() { try { const [settingsResponse, statusResponse] = await Promise.all([fetchJson('/api/settings/notification'), fetchJson('/api/notifications/status')]); if (settingsResponse.data.success) prefixInput.value = settingsResponse.data.settings.prefix || ''; if (statusResponse.data.success) renderChannelStatus(statusResponse.data.notification || {}); } catch (error) { setFormMessage(error.message || '通知设置读取失败', 'danger'); } }
+  function renderMarketSchedule(schedule) {
+    document.getElementById('marketScheduleEnabled').checked = schedule.enabled !== false;
+    document.getElementById('marketScheduleStart').value = schedule.startTime;
+    document.getElementById('marketScheduleEnd').value = schedule.endTime;
+    document.getElementById('marketScheduleTimezone').value = schedule.timezone;
+    const badge = document.getElementById('marketScheduleBadge');
+    if (schedule.enabled === false) {
+      badge.className = 'badge text-bg-warning'; badge.textContent = '全天扫描';
+    } else if (schedule.open) {
+      badge.className = 'badge text-bg-success'; badge.textContent = '当前运行中';
+    } else {
+      badge.className = 'badge text-bg-secondary'; badge.textContent = '当前已暂停';
+    }
+    document.getElementById('marketScheduleLocalTime').textContent = `当前本地时间 ${schedule.localTime}`;
+  }
+  async function loadMarketSchedule() {
+    try {
+      const { data } = await fetchJson('/api/settings/market-schedule');
+      if (!data.success) throw new Error(data.message || '监控时段读取失败');
+      renderMarketSchedule(data.schedule);
+    } catch (error) {
+      document.getElementById('marketScheduleMessage').className = 'small mt-2 text-danger';
+      document.getElementById('marketScheduleMessage').textContent = error.message || '监控时段读取失败';
+    }
+  }
+  async function loadSettings() { try { const [settingsResponse, statusResponse] = await Promise.all([fetchJson('/api/settings/notification'), fetchJson('/api/notifications/status'), loadMarketSchedule()]); if (settingsResponse.data.success) prefixInput.value = settingsResponse.data.settings.prefix || ''; if (statusResponse.data.success) renderChannelStatus(statusResponse.data.notification || {}); } catch (error) { setFormMessage(error.message || '通知设置读取失败', 'danger'); } }
   document.getElementById('notificationForm').addEventListener('submit', async event => { event.preventDefault(); const prefix = prefixInput.value.trim(); setFormMessage('正在保存...', 'muted'); try { const { data } = await fetchJson('/api/settings/notification', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prefix }) }); if (!data.success) throw new Error(data.message || '保存失败'); prefixInput.value = data.settings.prefix; setFormMessage('通知前缀已保存，后续通知立即生效。', 'success'); } catch (error) { setFormMessage(error.message || '保存失败', 'danger'); } });
-  testButton.addEventListener('click', async () => { testButton.disabled = true; channelMessage.className = 'small text-muted mb-3'; channelMessage.textContent = '正在发送测试通知...'; try { const { data } = await fetchJson('/api/notifications/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) }); if (!data.success) throw new Error(data.message || '测试通知发送失败'); channelMessage.className = 'small text-success mb-3'; channelMessage.textContent = '测试通知已发送，请检查飞书群。'; } catch (error) { channelMessage.className = 'small text-danger mb-3'; channelMessage.textContent = error.message || '测试通知发送失败'; } finally { testButton.disabled = false; } });
-  requireAuth().then(async user => { if (!user) return; initShell('settings'); await loadSettings(); });
+  document.getElementById('marketScheduleForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const message = document.getElementById('marketScheduleMessage');
+    message.className = 'small mt-2 text-muted'; message.textContent = '正在保存监控时段...';
+    try {
+      const { data } = await fetchJson('/api/settings/market-schedule', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          enabled: document.getElementById('marketScheduleEnabled').checked,
+          startTime: document.getElementById('marketScheduleStart').value,
+          endTime: document.getElementById('marketScheduleEnd').value,
+          timezone: document.getElementById('marketScheduleTimezone').value.trim(),
+        }),
+      });
+      if (!data.success) throw new Error(data.message || '监控时段保存失败');
+      renderMarketSchedule(data.schedule);
+      message.className = 'small mt-2 text-success'; message.textContent = '监控时段已保存，后台下一轮调度立即生效。';
+    } catch (error) {
+      message.className = 'small mt-2 text-danger'; message.textContent = error.message || '监控时段保存失败';
+    }
+  });
+  testButton.addEventListener('click', async () => { testButton.disabled = true; channelMessage.className = 'small text-muted mb-3'; channelMessage.textContent = '正在发送测试通知...'; try { const { data } = await fetchJson('/api/notifications/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) }); if (!data.success) throw new Error(data.message || '测试通知发送失败'); channelMessage.className = 'small text-success mb-3'; channelMessage.textContent = '飞书测试通知已发送，请检查飞书群。'; } catch (error) { channelMessage.className = 'small text-danger mb-3'; channelMessage.textContent = error.message || '飞书测试通知发送失败'; } finally { testButton.disabled = false; } });
+  function renderBrowserNotificationState() {
+    const state = browserNotificationState();
+    const badge = document.getElementById('browserNotificationBadge');
+    const message = document.getElementById('browserNotificationMessage');
+    const button = document.getElementById('testBrowserNotification');
+    if (!state.supported) {
+      badge.className = 'badge text-bg-secondary ms-2'; badge.textContent = '不支持';
+      message.className = 'small text-muted mb-3'; message.textContent = '当前浏览器不支持系统通知，页面内提醒仍可使用。';
+      button.disabled = true;
+      return;
+    }
+    if (state.enabled) {
+      badge.className = 'badge text-bg-success ms-2'; badge.textContent = '已启用';
+      message.className = 'small text-success mb-3'; message.textContent = '系统通知已启用；控制台保持打开时会接收价格提醒和账号失效提醒。';
+      button.innerHTML = '<i class="bi bi-bell me-1"></i>发送浏览器测试通知';
+    } else if (state.permission === 'denied') {
+      badge.className = 'badge text-bg-danger ms-2'; badge.textContent = '权限被拒绝';
+      message.className = 'small text-danger mb-3'; message.textContent = '浏览器已阻止通知权限，请在浏览器站点设置中允许通知。';
+      button.innerHTML = '<i class="bi bi-gear me-1"></i>重新检查权限';
+    } else {
+      badge.className = 'badge text-bg-warning ms-2'; badge.textContent = '未启用';
+      message.className = 'small text-muted mb-3'; message.textContent = '启用后，控制台保持打开时会接收系统通知和页面内提醒。';
+      button.innerHTML = '<i class="bi bi-bell me-1"></i>发送浏览器测试通知';
+    }
+  }
+  document.getElementById('testBrowserNotification').addEventListener('click', async () => {
+    const button = document.getElementById('testBrowserNotification');
+    const message = document.getElementById('browserNotificationMessage');
+    button.disabled = true;
+    message.className = 'small text-muted mb-3'; message.textContent = '正在启用并发送浏览器测试通知...';
+    try {
+      await sendBrowserTestNotification();
+      message.className = 'small text-success mb-3'; message.textContent = '浏览器测试通知已发送；请检查系统通知和页面右侧提示。';
+      renderBrowserNotificationState();
+    } catch (error) {
+      message.className = 'small text-danger mb-3'; message.textContent = error.message || '浏览器测试通知发送失败';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.getElementById('passwordForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const message = document.getElementById('passwordFormMessage');
+    const currentPassword = document.getElementById('currentPassword').value;
+    const newPassword = document.getElementById('newPassword').value;
+    const confirmPassword = document.getElementById('confirmPassword').value;
+    message.className = 'small mt-3 text-muted';
+    if (newPassword !== confirmPassword) { message.className = 'small mt-3 text-danger'; message.textContent = '两次输入的新密码不一致'; return; }
+    try {
+      const { data } = await fetchJson('/api/auth/password', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ currentPassword, newPassword }) });
+      if (!data.success) throw new Error(data.message || '密码修改失败');
+      message.className = 'small mt-3 text-success';
+      message.textContent = '密码已修改，请使用新密码重新登录。';
+      setTimeout(() => { location.href = '/login'; }, 1200);
+    } catch (error) {
+      message.className = 'small mt-3 text-danger';
+      message.textContent = error.message || '密码修改失败';
+    }
+  });
+  requireAuth().then(async user => { if (!user) return; initShell('settings'); renderBrowserNotificationState(); await loadSettings(); });
 </script></body></html>

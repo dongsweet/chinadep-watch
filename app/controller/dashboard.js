@@ -19,8 +19,20 @@ class DashboardController extends Controller {
     this.ctx.redirect('/products.html');
   }
 
+  async holdingsPage() {
+    this.ctx.redirect('/holdings.html');
+  }
+
   async monitoringPage() {
     this.ctx.redirect('/monitoring.html');
+  }
+
+  async orderRulesPage() {
+    this.ctx.redirect('/order-rules.html');
+  }
+
+  async orderConfirmPage() {
+    this.ctx.redirect('/order-confirm.html');
   }
 
   async settingsPage() {

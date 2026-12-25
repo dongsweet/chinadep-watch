@@ -25,6 +25,27 @@ class PlatformAuthController extends Controller {
     ctx.body = { success: true, user };
   }
 
+  async changePassword() {
+    const user = this.ctx.session.platformUser;
+    if (!user) {
+      this.ctx.status = 401;
+      this.ctx.body = { success: false, message: '未登录' };
+      return;
+    }
+    const body = this.ctx.request.body || {};
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      this.ctx.status = 400;
+      this.ctx.body = { success: false, status: 'invalid_request', message: '新密码长度必须为 8–128 个字符' };
+      return;
+    }
+    const result = await this.ctx.service.platformAuth.changePassword(user.id, currentPassword, newPassword);
+    if (result.httpStatus === 200) this.ctx.session = null;
+    this.ctx.status = result.httpStatus;
+    this.ctx.body = result.body;
+  }
+
   async logout() {
     this.ctx.session = null;
     this.ctx.body = { success: true };

@@ -5,11 +5,20 @@ const ChinadepAssetsService = require('../../../app/service/chinadep-assets');
 
 describe('service.chinadepAssets', () => {
   it('includes the linked monitor state when listing assets', async () => {
-    let query = '';
+    let assetQuery = '';
     const app = {
       database: {
         all(sql, params, callback) {
-          query = sql;
+          if (sql.includes('FROM asset_variants')) return callback(null, [{ assetId: 1, targetGoodsName: '测试细类' }]);
+          if (sql.includes('FROM market_snapshots')) return callback(null, [{
+            assetId: 1,
+            fetchedAt: '2026-11-27T06:00:00.000Z',
+            listingsJson: JSON.stringify([{
+              id: 63037, goodsChainId: 63037, goodsName: '测试细类',
+              listedPrice: 1800, remainingAssetCount: 1, listedStatus: 2, unitPrice: 1800,
+            }]),
+          }]);
+          assetQuery = sql;
           callback(null, [{
             id: 1,
             targetAssetId: 75,
@@ -26,7 +35,11 @@ describe('service.chinadepAssets', () => {
     const service = new ChinadepAssetsService({ app });
     const assets = await service.list();
 
-    assert(query.includes('LEFT JOIN asset_monitors'));
+    assert(assetQuery.includes('LEFT JOIN asset_monitors'));
+    assert.deepStrictEqual(assets[0].variants, ['测试细类']);
+    assert.equal(assets[0].buyNowPrice, 1800);
+    assert.equal(assets[0].buyNowListingId, 63037);
+    assert.equal(assets[0].buyNowGoodsName, '测试细类');
     assert.equal(assets[0].monitorId, 9);
     assert.equal(assets[0].monitorEnabled, true);
     assert.equal(assets[0].monitorAlertActive, false);

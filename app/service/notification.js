@@ -54,7 +54,7 @@ class NotificationService extends Service {
     return crypto.createHmac('sha256', stringToSign).update('').digest('base64');
   }
 
-  async sendText(text) {
+  async sendMessage(body) {
     const config = this.notificationConfig;
     if (config.enabled === false) {
       return { ok: false, status: 'disabled', message: '飞书通知已停用' };
@@ -63,11 +63,6 @@ class NotificationService extends Service {
     if (!webhookUrl) {
       return { ok: false, status: 'not_configured', message: '尚未配置飞书机器人 Webhook' };
     }
-    const content = asString(text);
-    if (!content) return { ok: false, status: 'invalid_request', message: '通知内容不能为空' };
-    const prefix = await this.getPrefix();
-    const message = prefix && !content.startsWith(prefix) ? `${prefix} ${content}` : content;
-    const body = { msg_type: 'text', content: { text: message.slice(0, 4000) } };
     const secret = asString(config.feishuSecret);
     if (secret) {
       const timestamp = Math.floor(Date.now() / 1000).toString();
@@ -100,13 +95,82 @@ class NotificationService extends Service {
     return { ok: true, status: 'sent' };
   }
 
-  formatMonitorAlert({ assetName, priceMode, currentPrice, thresholdPrice }) {
+  async sendText(text) {
+    const content = asString(text);
+    if (!content) return { ok: false, status: 'invalid_request', message: '通知内容不能为空' };
+    const prefix = await this.getPrefix();
+    const message = prefix && !content.startsWith(prefix) ? `${prefix} ${content}` : content;
+    return this.sendMessage({ msg_type: 'text', content: { text: message.slice(0, 4000) } });
+  }
+
+  async sendCard({ title, text, buttonText, buttonUrl, template = 'red', buttonType = 'danger' }) {
+    const prefix = await this.getPrefix();
+    const cardTitle = prefix ? `${prefix} ${title}`.slice(0, 120) : title;
+    const body = {
+      msg_type: 'interactive',
+      card: {
+        config: { wide_screen_mode: true },
+        header: {
+          template,
+          title: { tag: 'plain_text', content: cardTitle },
+        },
+        elements: [
+          { tag: 'div', text: { tag: 'lark_md', content: text.slice(0, 3000) } },
+          {
+            tag: 'action',
+            actions: [{
+              tag: 'button',
+              text: { tag: 'plain_text', content: buttonText },
+              type: buttonType,
+              url: buttonUrl,
+            }],
+          },
+        ],
+      },
+    };
+    return this.sendMessage(body);
+  }
+
+  formatMonitorAlert({ assetName, targetGoodsName, priceMode, currentPrice, thresholdPrice }) {
     const modeLabel = priceMode === 'unit' ? '剩余资产单价' : '挂牌总价';
-    return `价格提醒：${assetName || '未知商品'}\n当前最低${modeLabel} ￥${currentPrice}\n提醒线 ￥${thresholdPrice}`;
+    const variant = targetGoodsName || '<任意>';
+    return `价格提醒：${assetName || '未知商品'} / ${variant}\n当前最低${modeLabel} ￥${currentPrice}\n提醒线 ￥${thresholdPrice}`;
+  }
+
+  monitorOrderUrl(alert) {
+    const baseUrl = asString(this.notificationConfig.publicBaseUrl);
+    if (!baseUrl || !alert.monitorId || !alert.assetId) return null;
+    const params = new URLSearchParams({
+      monitorId: String(alert.monitorId),
+      assetId: String(alert.assetId),
+      priceMode: alert.priceMode,
+      thresholdPrice: String(alert.thresholdPrice),
+    });
+    if (alert.targetGoodsName) params.set('targetGoodsName', alert.targetGoodsName);
+    return `${baseUrl}/order-confirm.html?${params.toString()}`;
   }
 
   async notifyMonitorAlert(alert) {
-    return this.sendText(this.formatMonitorAlert(alert));
+    const text = this.formatMonitorAlert(alert);
+    const buttonUrl = this.monitorOrderUrl(alert);
+    if (!buttonUrl) return this.sendText(text);
+    return this.sendCard({
+      title: '价格提醒',
+      text,
+      buttonText: '快速下单',
+      buttonUrl,
+    });
+  }
+
+  formatOrderPreview({ assetName, targetGoodsName, priceMode, currentPrice, minPrice, maxPrice, listingId, tokenId }) {
+    const modeLabel = priceMode === 'unit' ? '剩余资产单价' : '挂牌总价';
+    return `下单规则预演：${assetName || '未知商品'} / ${targetGoodsName || '<任意>'}\n`
+      + `命中${modeLabel} ￥${currentPrice}，区间 ￥${minPrice}–￥${maxPrice}\n`
+      + `挂牌 ID ${listingId || '-'}，Token ${tokenId || '-'}\n尚未创建订单。`;
+  }
+
+  async notifyOrderPreview(preview) {
+    return this.sendText(this.formatOrderPreview(preview));
   }
 
   formatConnectionExpired({ mobile }) {
@@ -115,8 +179,24 @@ class NotificationService extends Service {
     return `登录失效提醒：监控平台账号 ${maskedMobile} 的登录状态已失效，请打开“平台登录”重新验证。`;
   }
 
+  connectionReloginUrl(connection) {
+    const baseUrl = asString(this.notificationConfig.publicBaseUrl);
+    if (!baseUrl || !connection.connectionId) return null;
+    return `${baseUrl}/accounts.html?connectionId=${encodeURIComponent(connection.connectionId)}`;
+  }
+
   async notifyConnectionExpired(connection) {
-    return this.sendText(this.formatConnectionExpired(connection));
+    const text = this.formatConnectionExpired(connection);
+    const buttonUrl = this.connectionReloginUrl(connection);
+    if (!buttonUrl) return this.sendText(text);
+    return this.sendCard({
+      title: '登录失效提醒',
+      text,
+      buttonText: '重新登录',
+      buttonUrl,
+      template: 'orange',
+      buttonType: 'primary',
+    });
   }
 }
 

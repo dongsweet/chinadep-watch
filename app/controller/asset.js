@@ -14,9 +14,8 @@ class AssetController extends Controller {
   async sync() {
     if (!this.ctx.session.platformUser) return this.unauthorized();
     const body = this.ctx.request.body || {};
-    const mobile = typeof body.mobile === 'string' ? body.mobile.trim() : undefined;
     const pageSize = body.pageSize;
-    const result = await this.ctx.service.chinadepAssets.sync({ mobile: mobile || undefined, pageSize });
+    const result = await this.ctx.service.chinadepAssets.sync({ pageSize });
     this.ctx.status = result.httpStatus;
     this.ctx.body = result.body;
   }

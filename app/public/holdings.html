@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的数字资产 - Chinadep Watch</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-beta3/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/console.css">
+</head>
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+  <div class="app-wrapper">
+    <nav class="app-header navbar navbar-expand bg-body"><div class="container-fluid"><a href="/accounts.html" class="navbar-brand brand-mark"><b>Chinadep</b> Watch</a><ul class="navbar-nav ms-auto align-items-center"><li class="nav-item me-2 text-muted small"><i class="bi bi-person-circle me-1"></i><span id="userName">-</span></li><li class="nav-item"><button id="logout" class="btn btn-link nav-link">退出登录</button></li></ul></div></nav>
+    <aside class="app-sidebar bg-dark shadow" data-bs-theme="dark"><div class="sidebar-brand"><a href="/accounts.html" class="brand-link"><span class="brand-text fw-light">资产监控平台</span></a></div><div class="sidebar-wrapper"><nav><ul class="nav sidebar-menu flex-column"><li class="nav-item"><a href="/accounts.html" class="nav-link" data-page="accounts"><i class="nav-icon bi bi-box-arrow-in-right"></i><p>平台登录</p></a></li><li class="nav-item"><a href="/products.html" class="nav-link" data-page="products"><i class="nav-icon bi bi-box-seam"></i><p>商品列表</p></a></li><li class="nav-item"><a href="/holdings.html" class="nav-link" data-page="holdings"><i class="nav-icon bi bi-wallet2"></i><p>我的资产</p></a></li><li class="nav-item"><a href="/monitoring.html" class="nav-link" data-page="monitoring"><i class="nav-icon bi bi-bell"></i><p>价格监控</p></a></li><li class="nav-item"><a href="/order-rules.html" class="nav-link" data-page="order-rules"><i class="nav-icon bi bi-cart-check"></i><p>下单规则</p></a></li><li class="nav-item"><a href="/settings.html" class="nav-link" data-page="settings"><i class="nav-icon bi bi-gear"></i><p>系统设置</p></a></li></ul></nav></div></aside>
+    <main class="app-main">
+      <div class="app-content-header"><div class="container-fluid d-flex align-items-center"><h3 class="mb-0">我的数字资产</h3><button id="refreshHoldings" class="btn btn-sm btn-outline-primary ms-auto"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button></div></div>
+      <div class="app-content"><div class="container-fluid">
+        <div id="holdingsMessage" class="small mb-3"></div>
+        <div class="row g-3 mb-3">
+          <div class="col-sm-4"><div class="card metric-card"><div class="card-body"><div class="text-muted small">持有资产种类</div><div id="assetTypeCount" class="metric-value">-</div></div></div></div>
+          <div class="col-sm-4"><div class="card metric-card"><div class="card-body"><div class="text-muted small">在售记录</div><div id="listedCount" class="metric-value">-</div></div></div></div>
+          <div class="col-sm-4"><div class="card metric-card"><div class="card-body"><div class="text-muted small">当前账号</div><div id="holdingsAccount" class="metric-value fs-6">-</div></div></div></div>
+        </div>
+        <div class="card"><div class="card-header"><h3 class="card-title mb-0">持有资产</h3></div><div class="card-body p-0">
+          <div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>资产</th><th>持有数量</th><th>剩余权益</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody id="holdingsList"><tr><td colspan="5" class="empty-state">正在读取我的数字资产...</td></tr></tbody></table></div>
+        </div></div>
+        <div class="card mt-3"><div class="card-header d-flex align-items-center"><h3 class="card-title mb-0">我售出 / 出售中</h3><span id="listedBadge" class="badge text-bg-secondary ms-2">读取中</span><span class="small text-muted ms-3">含出售中、锁定中、待收货、已售出、已取消</span></div><div class="card-body p-0">
+          <div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>资产</th><th>细类</th><th>挂牌价</th><th>剩余权益</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody id="listedList"><tr><td colspan="6" class="empty-state">正在读取出售记录...</td></tr></tbody></table></div>
+        </div></div>
+        <div class="card mt-3"><div class="card-header d-flex align-items-center"><h3 class="card-title mb-0">我买入 / 确认收货</h3><span id="ordersBadge" class="badge text-bg-secondary ms-2">读取中</span><span class="small text-muted ms-3">已完成付款且待收货的订单可在此确认收货</span></div><div class="card-body p-0">
+          <div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>资产</th><th>Token</th><th>成交价</th><th>付款时间</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody id="ordersList"><tr><td colspan="6" class="empty-state">正在读取买入订单...</td></tr></tbody></table></div>
+        </div></div>
+      </div></div>
+    </main>
+  </div>
+
+  <div class="modal fade" id="holdingModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-xl modal-dialog-centered"><div class="modal-content"><div class="modal-header"><div><h5 id="holdingTitle" class="modal-title">资产明细</h5><div id="holdingMeta" class="text-muted small"></div></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div><div class="modal-body"><div id="holdingItems"><div class="text-muted small">正在读取明细...</div></div></div></div></div></div>
+
+  <div class="modal fade" id="sellModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">上架售卖</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button></div><form id="sellForm"><div class="modal-body">
+    <div class="mb-3"><div class="text-muted small">资产</div><div id="sellAssetName" class="fw-semibold">-</div><div id="sellGoodsName" class="text-muted small"></div></div>
+    <div class="mb-3"><label for="sellPrice" class="form-label">挂牌总价</label><div class="input-group"><span class="input-group-text">￥</span><input id="sellPrice" class="form-control" type="number" min="0.01" max="999999999" step="0.01" required></div><div id="sellFeeHelp" class="form-text">请输入你希望出售的总价。</div></div>
+    <div class="mb-3"><label for="sellDays" class="form-label">售卖有效期</label><div class="input-group"><input id="sellDays" class="form-control" type="number" min="1" max="365" step="1" value="30" required><span class="input-group-text">天</span></div></div>
+    <div id="sellLimitMessage" class="small mb-2"></div>
+    <div class="form-check mb-2"><input id="sellConfirm" class="form-check-input" type="checkbox"><label class="form-check-label" for="sellConfirm">我已核对资产、价格和有效期，确认上架到目标平台</label></div>
+    <div id="sellMessage" class="small"></div>
+  </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button><button id="sellSubmit" class="btn btn-danger" type="submit" disabled>确认上架</button></div></form></div></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-beta3/dist/js/adminlte.min.js"></script>
+  <script src="/console.js"></script>
+  <script>
+    const { escapeHtml, formatDate, formatNumber, fetchJson, requireAuth, initShell } = ConsoleApp;
+    const holdingModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('holdingModal'));
+    const sellModal = bootstrap.Modal.getOrCreateInstance(document.getElementById('sellModal'));
+    let sellTarget = null;
+
+    function setMessage(text, type = 'muted') {
+      const element = document.getElementById('holdingsMessage');
+      element.className = `small mb-3 text-${type}`;
+      element.textContent = text || '';
+    }
+    function setSellMessage(text, type = 'muted') {
+      const element = document.getElementById('sellMessage');
+      element.className = `small text-${type}`;
+      element.textContent = text || '';
+    }
+    function rightsLabel(status) {
+      return status === 1 ? '权益未使用' : status === 10 ? '权益部分使用' : status === 2 ? '权益已使用' : '权益状态未知';
+    }
+    function listedLabel(status) {
+      return status === 2 ? '出售中'
+        : status === 3 ? '锁定中'
+          : status === 4 ? '待买方收货'
+            : status === 5 ? '已售出'
+              : status === 6 ? '已取消出售'
+                : status ? `状态 ${status}` : '未上架';
+    }
+    function listedBadgeClass(status) {
+      return status === 2 ? 'text-bg-success'
+        : status === 3 ? 'text-bg-warning'
+          : status === 4 ? 'text-bg-info'
+            : status === 5 ? 'text-bg-primary'
+              : 'text-bg-secondary';
+    }
+    function orderStatusLabel(status) {
+      return status === 1 ? '待支付'
+        : status === 2 ? '待收货'
+          : status === 3 ? '已审核'
+            : status === 4 ? '已收货'
+              : status === 5 ? '未支付取消'
+                : status === 6 ? '取消'
+                  : status === 7 ? '未收货'
+                    : status ? `状态 ${status}` : '-';
+    }
+    function orderBadgeClass(status) {
+      return status === 2 || status === 7 ? 'text-bg-warning'
+        : status === 4 ? 'text-bg-success'
+          : 'text-bg-secondary';
+    }
+    function updateSellButton() {
+      document.getElementById('sellSubmit').disabled = !document.getElementById('sellConfirm').checked;
+    }
+
+    function renderHoldings(rows) {
+      document.getElementById('assetTypeCount').textContent = rows.length;
+      const list = document.getElementById('holdingsList');
+      list.innerHTML = rows.length ? rows.map(row => `
+        <tr>
+          <td><div class="d-flex align-items-center gap-2"><img class="asset-cover" src="${escapeHtml(row.coverUrl || '')}" onerror="this.style.visibility='hidden'"><div><div class="fw-semibold">${escapeHtml(row.assetsName || '-')}</div><div class="text-muted small">资产 ID ${escapeHtml(row.chainId ?? '-')}${row.tradeBoard === 1 ? ' · 专区' : ''}</div></div></div></td>
+          <td>${row.ownerCount === null ? '-' : formatNumber(row.ownerCount)}</td>
+          <td>${row.remainingAssetCount === null ? '-' : formatNumber(row.remainingAssetCount)}</td>
+          <td><span class="badge text-bg-light">${escapeHtml(rightsLabel(row.rightsStatus))}</span></td>
+          <td class="text-end"><button class="btn btn-sm btn-outline-primary view-holding" type="button" data-id="${escapeHtml(row.chainId)}" data-name="${escapeHtml(row.assetsName || '')}"><i class="bi bi-list-ul me-1"></i>明细</button></td>
+        </tr>`).join('') : '<tr><td colspan="5" class="empty-state">当前账号没有持有资产</td></tr>';
+    }
+
+    function renderListed(rows) {
+      document.getElementById('listedCount').textContent = rows.length;
+      document.getElementById('listedBadge').className = 'badge text-bg-success ms-2';
+      document.getElementById('listedBadge').textContent = `${rows.length} 条`;
+      const list = document.getElementById('listedList');
+      list.innerHTML = rows.length ? rows.map(row => {
+        const canDelist = row.listedStatus === 2;
+        const action = canDelist
+          ? `<button class="btn btn-sm btn-outline-danger delist-item" type="button" data-id="${escapeHtml(row.goodsChainId)}" data-name="${escapeHtml(row.assetsName || '')}"><i class="bi bi-x-circle me-1"></i>下架</button>`
+          : '<span class="text-muted small">-</span>';
+        return `
+        <tr>
+          <td><div class="fw-semibold">${escapeHtml(row.assetsName || '-')}</div><div class="text-muted small">记录 ${escapeHtml(row.goodsChainId ?? '-')}</div></td>
+          <td>${escapeHtml(row.goodsName || '-')}</td>
+          <td>${row.listedPrice === null ? '-' : `￥${formatNumber(row.listedPrice)}`}</td>
+          <td>${row.remainingAssetCount === null ? '-' : formatNumber(row.remainingAssetCount)}</td>
+          <td><span class="badge ${listedBadgeClass(row.listedStatus)}">${escapeHtml(listedLabel(row.listedStatus))}</span></td>
+          <td class="text-end">${action}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="6" class="empty-state">没有出售中的记录</td></tr>';
+    }
+
+    async function loadHoldings() {
+      const button = document.getElementById('refreshHoldings');
+      button.disabled = true;
+      setMessage('正在读取我的数字资产...', 'muted');
+      try {
+        const { data } = await fetchJson('/api/holdings?pageSize=100', undefined, 30000);
+        if (!data.success) throw new Error(data.message || '我的资产读取失败');
+        renderHoldings(data.rows || []);
+        document.getElementById('holdingsAccount').textContent = data.account
+          ? `${data.account}（${data.role === 'order' ? '下单账号' : '查询账号'}）`
+          : '-';
+        setMessage('', 'muted');
+      } catch (error) {
+        setMessage(error.message || '我的资产读取失败', 'danger');
+        document.getElementById('holdingsList').innerHTML = '<tr><td colspan="5" class="empty-state">读取失败</td></tr>';
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function loadListed() {
+      try {
+        const { data } = await fetchJson('/api/holdings/listed?pageSize=100', undefined, 30000);
+        if (!data.success) throw new Error(data.message || '出售记录读取失败');
+        renderListed(data.rows || []);
+      } catch (error) {
+        document.getElementById('listedBadge').className = 'badge text-bg-danger ms-2';
+        document.getElementById('listedBadge').textContent = '读取失败';
+        document.getElementById('listedList').innerHTML = `<tr><td colspan="6" class="empty-state">${escapeHtml(error.message || '出售记录读取失败')}</td></tr>`;
+      }
+    }
+
+    function renderOrders(rows) {
+      document.getElementById('ordersBadge').className = 'badge text-bg-success ms-2';
+      document.getElementById('ordersBadge').textContent = `${rows.length} 条`;
+      const list = document.getElementById('ordersList');
+      list.innerHTML = rows.length ? rows.map(row => {
+        const canConfirm = row.orderStatus === 2 || row.orderStatus === 7;
+        const action = canConfirm
+          ? `<button class="btn btn-sm btn-outline-success confirm-receipt" type="button" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(row.assetsName || '')}" data-token="${escapeHtml(row.tokenId || '')}"><i class="bi bi-box-seam me-1"></i>确认收货</button>`
+          : '<span class="text-muted small">-</span>';
+        return `
+        <tr>
+          <td><div class="d-flex align-items-center gap-2"><img class="asset-cover" src="${escapeHtml(row.coverUrl || '')}" onerror="this.style.visibility='hidden'"><div><div class="fw-semibold">${escapeHtml(row.assetsName || '-')}</div><div class="text-muted small">订单 ${escapeHtml(row.orderNo || '-')}</div></div></div></td>
+          <td>${escapeHtml(row.tokenId || '-')}</td>
+          <td>${row.listedPrice === null ? '-' : `￥${formatNumber(row.listedPrice)}`}</td>
+          <td>${row.payTime ? escapeHtml(row.payTime) : '-'}</td>
+          <td><span class="badge ${orderBadgeClass(row.orderStatus)}">${escapeHtml(orderStatusLabel(row.orderStatus))}</span></td>
+          <td class="text-end">${action}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="6" class="empty-state">没有买入订单</td></tr>';
+    }
+
+    async function loadOrders() {
+      try {
+        const { data } = await fetchJson('/api/holdings/orders?pageSize=100', undefined, 30000);
+        if (!data.success) throw new Error(data.message || '买入订单读取失败');
+        renderOrders(data.rows || []);
+      } catch (error) {
+        document.getElementById('ordersBadge').className = 'badge text-bg-danger ms-2';
+        document.getElementById('ordersBadge').textContent = '读取失败';
+        document.getElementById('ordersList').innerHTML = `<tr><td colspan="6" class="empty-state">${escapeHtml(error.message || '买入订单读取失败')}</td></tr>`;
+      }
+    }
+
+    async function openHolding(assetsId, name) {      document.getElementById('holdingTitle').textContent = `${name} · 持有明细`;
+      document.getElementById('holdingMeta').textContent = `资产 ID：${assetsId}`;
+      document.getElementById('holdingItems').innerHTML = '<div class="text-muted small">正在读取明细...</div>';
+      holdingModal.show();
+      try {
+        const { data } = await fetchJson(`/api/holdings/${encodeURIComponent(assetsId)}/items?pageSize=100`, undefined, 30000);
+        if (!data.success) throw new Error(data.message || '明细读取失败');
+        const rows = data.rows || [];
+        document.getElementById('holdingItems').innerHTML = rows.length ? `<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>细类</th><th>Token</th><th>权益</th><th>剩余权益</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody>${rows.map(row => `
+          <tr>
+            <td>${escapeHtml(row.goodsName || '-')}</td>
+            <td>${escapeHtml(row.tokenId || '-')}</td>
+            <td>${(row.rightsList || []).map(right => escapeHtml(right.rightsName) + ' ×' + formatNumber(right.rightsCount)).join('<br>') || '<span class="text-muted">-</span>'}</td>
+            <td>${formatNumber(row.remainingAssetCount)}</td>
+            <td><span class="badge text-bg-light">${escapeHtml(rightsLabel(row.rightsStatus))}</span></td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-danger sell-item" type="button" data-id="${escapeHtml(row.goodsChainId)}" data-asset="${escapeHtml(name)}" data-goods="${escapeHtml(row.goodsName || '')}"><i class="bi bi-tag me-1"></i>上架售卖</button></td>
+          </tr>`).join('')}</tbody></table></div>` : '<div class="text-muted small">没有可出售的持有记录</div>';
+      } catch (error) {
+        document.getElementById('holdingItems').innerHTML = `<div class="alert alert-danger mb-0">${escapeHtml(error.message || '明细读取失败')}</div>`;
+      }
+    }
+
+    async function openSell(goodsChainId, assetName, goodsName) {
+      sellTarget = { goodsChainId, assetName, goodsName };
+      document.getElementById('sellAssetName').textContent = assetName || '-';
+      document.getElementById('sellGoodsName').textContent = goodsName ? `细类：${goodsName}` : '';
+      document.getElementById('sellPrice').value = '';
+      document.getElementById('sellDays').value = '30';
+      document.getElementById('sellConfirm').checked = false;
+      document.getElementById('sellLimitHelp')?.remove();
+      document.getElementById('sellLimitMessage').textContent = '正在读取上架限制...';
+      document.getElementById('sellLimitMessage').className = 'small mb-2 text-muted';
+      updateSellButton();
+      setSellMessage('');
+      sellModal.show();
+      try {
+        const { data } = await fetchJson(`/api/holdings/${encodeURIComponent(goodsChainId)}/limit`, undefined, 30000);
+        if (!data.success) throw new Error(data.message || '上架限制读取失败');
+        const limit = data.limit || {};
+        const notes = [];
+        if (limit.platformStatus === 2 && limit.platformMemo) notes.push(`平台限制：${limit.platformMemo}`);
+        if (limit.tradeStartTime) notes.push(`交易时间：${limit.tradeStartTime} 至 ${limit.tradeEndTime || '-'}`);
+        if (limit.feeScale !== null && limit.feeScale !== undefined) notes.push(`平台费率：${(limit.feeScale * 100).toFixed(2)}%`);
+        if (limit.isLivingCheck) notes.push('该资产上架需要先完成目标平台活体验证');
+        document.getElementById('sellLimitMessage').textContent = notes.join('；') || '未读取到额外限制';
+        document.getElementById('sellLimitMessage').className = 'small mb-2 text-muted';
+      } catch (error) {
+        document.getElementById('sellLimitMessage').textContent = error.message || '上架限制读取失败';
+        document.getElementById('sellLimitMessage').className = 'small mb-2 text-danger';
+      }
+    }
+
+    document.getElementById('holdingsList').addEventListener('click', event => {
+      const button = event.target.closest('.view-holding');
+      if (!button) return;
+      openHolding(button.dataset.id, button.dataset.name);
+    });
+    document.getElementById('holdingItems').addEventListener('click', event => {
+      const button = event.target.closest('.sell-item');
+      if (!button) return;
+      openSell(button.dataset.id, button.dataset.asset, button.dataset.goods);
+    });
+    document.getElementById('listedList').addEventListener('click', async event => {
+      const button = event.target.closest('.delist-item');
+      if (!button) return;
+      if (!window.confirm(`确定下架 ${button.dataset.name} 的这条出售记录？`)) return;
+      button.disabled = true;
+      try {
+        const { data } = await fetchJson('/api/holdings/delist', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ goodsChainId: Number(button.dataset.id), confirm: true }),
+        });
+        if (!data.success) throw new Error(data.message || '下架失败');
+        setMessage(data.message || '下架成功', 'success');
+        await loadListed();
+      } catch (error) {
+        button.disabled = false;
+        setMessage(error.message || '下架失败', 'danger');
+      }
+    });
+    document.getElementById('ordersList').addEventListener('click', async event => {
+      const button = event.target.closest('.confirm-receipt');
+      if (!button) return;
+      if (!window.confirm(`确认已收到 ${button.dataset.name}（Token ${button.dataset.token || '-'}）？确认收货后不可退单。`)) return;
+      button.disabled = true;
+      try {
+        const { data } = await fetchJson('/api/holdings/orders/confirm', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ orderId: Number(button.dataset.id), confirm: true }),
+        });
+        if (!data.success) throw new Error(data.message || '确认收货失败');
+        setMessage(data.message || '确认收货成功', 'success');
+        await loadOrders();
+      } catch (error) {
+        button.disabled = false;
+        setMessage(error.message || '确认收货失败', 'danger');
+      }
+    });
+    document.getElementById('sellConfirm').addEventListener('change', updateSellButton);
+    document.getElementById('sellForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!sellTarget) return;
+      const price = Number(document.getElementById('sellPrice').value);
+      const days = Number(document.getElementById('sellDays').value);
+      if (!Number.isFinite(price) || price <= 0) return setSellMessage('请输入有效的挂牌价格', 'danger');
+      if (!Number.isInteger(days) || days < 1 || days > 365) return setSellMessage('售卖有效期必须为 1–365 天', 'danger');
+      if (!window.confirm(`将以 ￥${formatNumber(price)} 上架 ${sellTarget.assetName}，有效期 ${days} 天。确认提交到目标平台？`)) return;
+      const button = document.getElementById('sellSubmit');
+      button.disabled = true;
+      setSellMessage('正在提交上架请求...', 'muted');
+      try {
+        const { data } = await fetchJson('/api/holdings/list', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ goodsChainId: Number(sellTarget.goodsChainId), listedPrice: price, removeDays: days, confirm: true }),
+        }, 30000);
+        if (!data.success) throw new Error(data.message || '上架失败');
+        sellModal.hide();
+        setMessage(data.message || '上架成功', 'success');
+        await Promise.all([ loadHoldings(), loadListed() ]);
+      } catch (error) {
+        setSellMessage(error.message || '上架失败', 'danger');
+        button.disabled = false;
+      }
+    });
+    document.getElementById('refreshHoldings').addEventListener('click', () => { loadHoldings(); loadListed(); loadOrders(); });
+
+    requireAuth().then(async user => {
+      if (!user) return;
+      initShell('holdings');
+      await Promise.all([ loadHoldings(), loadListed(), loadOrders() ]);
+    });
+  </script>
+</body>
+</html>

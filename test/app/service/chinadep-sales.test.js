@@ -43,7 +43,7 @@ describe('service.chinadepSales', () => {
     service.findAsset = async () => ({ connectionMobile: '13800138000' });
     service.ctx = {
       service: {
-        connectionStore: { getCredentials: async () => ({ mobile: '13800138000', token: 'target-token' }) },
+        connectionStore: { getCredentialsForRole: async () => ({ mobile: '13800138000', token: 'target-token' }) },
         chinadepAuth: { verifySession: async () => ({ ok: true, status: 'authenticated' }) },
       },
     };
@@ -63,6 +63,66 @@ describe('service.chinadepSales', () => {
     assert.equal(snapshot.unitPrice, 80);
     assert.equal(snapshot.listingCount, 3);
     assert.equal(snapshot.pages, 2);
+  });
+
+  it('filters listings by concrete variant while preserving quantity per listing', async () => {
+    const app = { config: { chinadep: { userAgent: 'test-agent', baseUrl: 'https://example.test' } } };
+    const service = new ChinadepSalesService({ app });
+    service.findAsset = async () => ({ targetAssetId: 71 });
+    service.ctx = {
+      service: {
+        connectionStore: { getCredentialsForRole: async () => ({ mobile: '13800138000', token: 'target-token' }) },
+        chinadepAuth: { verifySession: async () => ({ ok: true, status: 'authenticated' }) },
+      },
+    };
+    service.listListings = async () => ({
+      httpStatus: 200,
+      body: {
+        total: 3,
+        pageSize: 100,
+        fetchedAt: '2026-09-01T00:00:00.000Z',
+        rows: [
+          { id: 1, goodsChainId: 1, goodsName: '骏曜星藏', listedPrice: 500, remainingAssetCount: 2, unitPrice: 250 },
+          { id: 2, goodsChainId: 2, goodsName: '骏泽云藏', listedPrice: 100, remainingAssetCount: 1, unitPrice: 100 },
+          { id: 3, goodsChainId: 3, goodsName: '骏曜星藏', listedPrice: 400, remainingAssetCount: 2, unitPrice: 200 },
+        ],
+      },
+    });
+
+    const snapshot = await service.currentPriceSnapshot(1, { targetGoodsName: '骏曜星藏', intervalMs: 0 });
+    assert.equal(snapshot.listingCount, 2);
+    assert.equal(snapshot.totalPrice, 400);
+    assert.equal(snapshot.unitPrice, 200);
+    assert.deepStrictEqual(snapshot.listings.map(row => row.id), [1, 3]);
+  });
+
+  it('uses every concrete listing when target goods scope is wildcard', async () => {
+    const app = { config: { chinadep: { userAgent: 'test-agent', baseUrl: 'https://example.test' } } };
+    const service = new ChinadepSalesService({ app });
+    service.findAsset = async () => ({ targetAssetId: 71 });
+    service.ctx = {
+      service: {
+        connectionStore: { getCredentialsForRole: async () => ({ mobile: '13800138000', token: 'target-token' }) },
+        chinadepAuth: { verifySession: async () => ({ ok: true, status: 'authenticated' }) },
+      },
+    };
+    service.listListings = async () => ({
+      httpStatus: 200,
+      body: {
+        total: 2,
+        pageSize: 100,
+        fetchedAt: '2026-09-01T00:00:00.000Z',
+        rows: [
+          { id: 1, goodsChainId: 1, goodsName: '骏曜星藏', listedPrice: 500, remainingAssetCount: 2, unitPrice: 250 },
+          { id: 2, goodsChainId: 2, goodsName: '骏泽云藏', listedPrice: 100, remainingAssetCount: 1, unitPrice: 100 },
+        ],
+      },
+    });
+
+    const snapshot = await service.currentPriceSnapshot(1, { targetGoodsName: null, intervalMs: 0 });
+    assert.equal(snapshot.listingCount, 2);
+    assert.equal(snapshot.totalPrice, 100);
+    assert.equal(snapshot.unitPrice, 100);
   });
 
   it('fetches and normalizes the target sales page', async () => {

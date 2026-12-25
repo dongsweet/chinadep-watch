@@ -111,6 +111,42 @@ describe('service.chinadepAuth', () => {
     assert.equal(app.lastRequest.options.headers['Tencent-DeviceToken'], 'device-token');
   });
 
+  it('exchanges the living-check return token for the official target session', async () => {
+    const { service, app } = createService({
+      status: 200,
+      data: {
+        code: 1,
+        data: { token: 'official-session', userId: 43, mobile: '13800138000', nickName: 'verified-user' },
+      },
+    });
+    const result = await service.verifyLivingCheck({
+      token: 'living-return-token',
+      mobile: '13800138000',
+      deviceToken: 'device-token',
+    });
+    assert.equal(result.httpStatus, 200);
+    assert.equal(result.body.session.token, 'official-session');
+    assert.equal(app.lastRequest.url, 'https://m-math.chinadep.com/sm/api/customer/anonymous/verifyLivingCheck');
+    assert.equal(app.lastRequest.options.method, 'GET');
+    assert.deepStrictEqual(app.lastRequest.options.data, { token: 'living-return-token' });
+    assert.equal(app.lastRequest.options.headers['Tenant-DeviceToken'], undefined);
+    assert.equal(app.lastRequest.options.headers['Tencent-DeviceToken'], 'device-token');
+  });
+
+  it('passes our callback URL during password login', async () => {
+    const { service, app } = createService({
+      status: 200,
+      data: { code: 1, data: { livingCheckUrl: 'https://example.test/living-check' } },
+    });
+    await service.loginByPassword({
+      mobile: '13800138000',
+      password: 'password',
+      livingCheckReturnUrl: 'https://cd.sweethome.vip/living-check-callback.html?state=abc',
+    });
+    assert.equal(app.lastRequest.options.data.livingCheckReturnUrl,
+      'https://cd.sweethome.vip/living-check-callback.html?state=abc');
+  });
+
   it('returns a challenge when the target requires living verification', async () => {
     const { service } = createService({
       status: 200,

@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>确认下单 - Chinadep Watch</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-beta3/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/console.css">
+</head>
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+<div class="app-wrapper">
+  <nav class="app-header navbar navbar-expand bg-body"><div class="container-fluid"><a href="/accounts.html" class="navbar-brand brand-mark"><b>Chinadep</b> Watch</a><ul class="navbar-nav ms-auto align-items-center"><li class="nav-item me-2 text-muted small"><i class="bi bi-person-circle me-1"></i><span id="userName">-</span></li><li class="nav-item"><button id="logout" class="btn btn-link nav-link" type="button">退出登录</button></li></ul></div></nav>
+  <aside class="app-sidebar bg-dark shadow" data-bs-theme="dark"><div class="sidebar-brand"><a href="/accounts.html" class="brand-link"><span class="brand-text fw-light">资产监控平台</span></a></div><div class="sidebar-wrapper"><nav><ul class="nav sidebar-menu flex-column"></ul></nav></div></aside>
+  <main class="app-main">
+    <div class="app-content-header"><div class="container-fluid d-flex align-items-center justify-content-between"><div><h3 class="mb-0">确认下单</h3><div class="text-muted small">系统不会自动付款；创建订单后会跳转目标平台收银台。</div></div><button id="reprepare" class="btn btn-outline-secondary" type="button"><i class="bi bi-arrow-clockwise me-1"></i>重新核验</button></div></div>
+    <div class="app-content"><div class="container-fluid">
+      <div id="pageMessage" class="alert alert-info">正在核验具体挂牌和邀请码状态...</div>
+      <div id="orderContent" class="d-none">
+        <div class="row g-3">
+          <div class="col-xl-7"><div class="card"><div class="card-header d-flex align-items-center"><h3 class="card-title mb-0">订单明细</h3><span id="attemptExpiry" class="badge text-bg-secondary ms-auto"></span></div><div class="card-body">
+            <div class="d-flex align-items-start mb-3"><div class="me-3"><i class="bi bi-box-seam display-6 text-primary"></i></div><div><div id="assetName" class="h5 mb-1">-</div><div id="variantName" class="text-muted"></div></div></div>
+            <div class="row g-3">
+              <div class="col-sm-6"><div class="text-muted small">具体挂牌 ID</div><div id="listingId" class="fw-semibold">-</div></div>
+              <div class="col-sm-6"><div class="text-muted small">Token</div><div id="tokenId" class="fw-semibold">-</div></div>
+              <div class="col-sm-6"><div class="text-muted small">卖家</div><div id="sellerName" class="fw-semibold">-</div></div>
+              <div class="col-sm-6"><div class="text-muted small">剩余资产</div><div id="remainingCount" class="fw-semibold">-</div></div>
+              <div class="col-sm-6"><div class="text-muted small">挂牌总价</div><div id="totalPrice" class="metric-value fs-4">-</div></div>
+              <div class="col-sm-6"><div class="text-muted small">剩余资产单价</div><div id="unitPrice" class="metric-value fs-4">-</div></div>
+              <div class="col-12"><div class="rounded border bg-body-tertiary p-3"><div class="small text-muted">规则区间</div><div id="ruleRange" class="fw-semibold">-</div><div id="orderAccount" class="small text-muted mt-1">-</div></div></div>
+            </div>
+          </div></div></div>
+          <div class="col-xl-5"><div class="card"><div class="card-header"><h3 class="card-title mb-0">交易邀请码</h3></div><div class="card-body">
+            <div id="inviteStatus" class="mb-3"></div>
+            <div id="inviteBinding" class="d-none">
+              <ol class="small text-muted ps-3"><li>完成图形验证并获取短信邀请码。</li><li>填写短信中的邀请码并绑定。</li><li>绑定成功后才能创建订单。</li></ol>
+              <button id="sendInvite" class="btn btn-outline-primary w-100 mb-3" type="button"><i class="bi bi-chat-dots me-1"></i>完成验证并获取邀请码</button>
+              <label for="tradeCode" class="form-label">短信邀请码</label><div class="input-group mb-2"><input id="tradeCode" class="form-control" inputmode="numeric" maxlength="8" autocomplete="one-time-code" placeholder="请输入短信邀请码"><button id="bindInvite" class="btn btn-outline-secondary" type="button">绑定</button></div>
+            </div>
+            <div class="form-text">邀请码通过目标平台短信发送，只提交给目标平台，不写入本地数据库。</div>
+          </div></div></div>
+          <div class="col-12"><div class="card"><div class="card-header"><h3 class="card-title mb-0">人工验证与提交</h3></div><div class="card-body">
+            <div class="row g-4"><div class="col-lg-7"><div id="captchaContainer" class="captcha-box border rounded p-2 bg-body-secondary"><span class="text-muted small">正在加载图形验证组件...</span></div><div class="d-flex align-items-center mt-2"><div id="captchaState" class="small text-muted"><i class="bi bi-shield me-1"></i>请完成图形验证</div><div class="small text-muted ms-auto">不写入数据库</div></div></div><div class="col-lg-5 d-flex flex-column justify-content-center">
+              <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle me-1"></i>点击下单会立即创建目标平台真实订单，不再二次查询库存。请在 10 分钟内完成付款，并在收银台核对最终金额。</div>
+              <div class="form-check mb-3">
+                <input id="doNotAutoOrder" class="form-check-input" type="checkbox">
+                <label class="form-check-label" for="doNotAutoOrder">不自动下单</label>
+                <div class="form-text">不勾选时，邀请码已绑定且图形验证通过后会自动创建订单；勾选后需手动点击下方按钮。</div>
+              </div>
+              <button id="submitOrder" class="btn btn-danger btn-lg" type="button" disabled><i class="bi bi-cart-check me-1"></i>完成验证并创建订单</button>
+              <div class="border-top mt-4 pt-3">
+                <div class="d-flex align-items-center gap-2 mb-2"><span class="fw-semibold"><i class="bi bi-alarm me-1 text-danger"></i>定时下单</span><span id="scheduleBadge" class="badge text-bg-secondary">未预约</span><span class="small text-muted ms-auto">按浏览器本地时间</span></div>
+                <div class="row g-2 align-items-end">
+                  <div class="col-sm-7"><label for="scheduledAt" class="form-label small mb-1">下单时间</label><input id="scheduledAt" class="form-control form-control-sm" type="datetime-local" step="1" required></div>
+                  <div class="col-sm-5"><label for="captchaValidityMinutes" class="form-label small mb-1">验证码有效期</label><div class="input-group input-group-sm"><input id="captchaValidityMinutes" class="form-control" type="number" min="1" max="10" value="3" required><span class="input-group-text">分钟</span></div></div>
+                </div>
+                <button id="scheduleOrder" class="btn btn-outline-danger w-100 mt-2" type="button" disabled><i class="bi bi-alarm me-1"></i>完成验证并预约</button>
+                <div id="scheduleState" class="small text-muted mt-2">预约仅保存在当前服务内存；服务重启后失效。</div>
+                <button id="cancelSchedule" class="btn btn-sm btn-outline-secondary w-100 mt-2 d-none" type="button">取消定时预约</button>
+              </div>
+              <div id="orderMessage" class="small mt-3"></div>
+            </div></div>
+          </div></div></div>
+          <div id="paymentPanel" class="col-12 d-none"><div class="alert alert-success d-flex align-items-center"><div><strong id="paymentTitle">订单已创建</strong><div id="paymentMessage" class="small"></div></div><a id="paymentLink" class="btn btn-success ms-auto" target="_blank" rel="noreferrer">前往收银台支付 <i class="bi bi-box-arrow-up-right ms-1"></i></a></div></div>
+        </div>
+      </div>
+    </div></div>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-beta3/dist/js/adminlte.min.js"></script>
+<script src="https://cstaticdun.126.net/load.min.js?t=201903281201"></script>
+<script src="/console.js"></script>
+<script>
+  const { escapeHtml, formatDate, formatNumber, fetchJson, requireAuth, initShell } = ConsoleApp;
+  const captchaId = '2b9f754fbd9c48628e3b834c4fb519d2';
+  const query = new URLSearchParams(location.search);
+  const ruleId = Number(query.get('ruleId'));
+  const monitorId = Number(query.get('monitorId'));
+  const alertAssetId = Number(query.get('assetId'));
+  const alertPriceMode = query.get('priceMode');
+  const alertThresholdPrice = Number(query.get('thresholdPrice'));
+  const alertTargetGoodsName = query.get('targetGoodsName') || null;
+  const productOrder = query.get('source') === 'product';
+  const productMaxPrice = Number(query.get('maxPrice'));
+  const productListingId = Number(query.get('listingId'));
+  let attempt = null;
+  let inviteBound = false;
+  let captchaInstance = null;
+  let captchaReady = false;
+  let captchaValidate = '';
+  let captchaVerifiedAt = 0;
+  let scheduledInfo = null;
+  let expiryTimer = null;
+  let schedulePollTimer = null;
+  let isSubmitting = false;
+  let orderCompleted = false;
+  let autoSubmitArmed = true;
+
+  function pageMessage(text, type = 'info') { const el = document.getElementById('pageMessage'); el.className = `alert alert-${type}`; el.textContent = text; el.classList.remove('d-none'); }
+  function orderMessage(text, type = 'muted') { const el = document.getElementById('orderMessage'); el.className = `small mt-3 text-${type}`; el.textContent = text || ''; }
+  function setInviteStatus(bound, known = true, message = '') {
+    inviteBound = Boolean(bound);
+    const el = document.getElementById('inviteStatus');
+    if (!known) { el.innerHTML = `<span class="badge text-bg-warning">状态未知</span><div class="small text-warning mt-2">${escapeHtml(message || '无法读取邀请码状态')}</div>`; }
+    else if (bound) { el.innerHTML = '<span class="badge text-bg-success">已绑定</span><div class="small text-success mt-2">该商品类别已完成首次交易邀请码绑定。</div>'; }
+    else { el.innerHTML = '<span class="badge text-bg-warning">首次交易需要绑定</span><div class="small text-muted mt-2">请先获取短信邀请码并绑定。</div>'; }
+    document.getElementById('inviteBinding').classList.toggle('d-none', bound);
+    updateOrderButton();
+    maybeAutoSubmit();
+  }
+  function setCaptchaState(text, type = 'muted') {
+    const el = document.getElementById('captchaState');
+    el.className = `small text-${type}`;
+    el.innerHTML = `<i class="bi ${type === 'success' ? 'bi-shield-check' : 'bi-shield'} me-1"></i>${escapeHtml(text)}`;
+  }
+  function updateOrderButton() {
+    const ready = Boolean(attempt && inviteBound && captchaValidate);
+    document.getElementById('sendInvite').disabled = !attempt || !captchaValidate || Boolean(scheduledInfo);
+    document.getElementById('submitOrder').disabled = !ready || Boolean(scheduledInfo);
+    document.getElementById('scheduleOrder').disabled = !ready || Boolean(scheduledInfo);
+    document.getElementById('cancelSchedule').classList.toggle('d-none', !scheduledInfo);
+  }
+  function localInputValue(date) {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 19);
+  }
+  function formatScheduledTime(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false });
+  }
+  function renderSchedule(info) {
+    scheduledInfo = info && info.scheduled ? info : null;
+    const badge = document.getElementById('scheduleBadge');
+    const state = document.getElementById('scheduleState');
+    if (scheduledInfo) {
+      badge.className = 'badge text-bg-danger';
+      badge.textContent = '已预约';
+      state.className = 'small text-danger mt-2';
+      state.textContent = `将在 ${formatScheduledTime(scheduledInfo.scheduledAt)} 自动下单；验证码最晚有效至 ${formatScheduledTime(scheduledInfo.captchaValidUntil)}。`;
+    } else {
+      badge.className = 'badge text-bg-secondary';
+      badge.textContent = '未预约';
+      state.className = 'small text-muted mt-2';
+      state.textContent = '预约仅保存在当前服务内存；服务重启后失效。';
+    }
+    updateOrderButton();
+  }
+  function setDefaultScheduleTime() {
+    const input = document.getElementById('scheduledAt');
+    if (input.value) return;
+    const value = new Date(Date.now() + 2 * 60 * 1000);
+    value.setMilliseconds(0);
+    input.value = localInputValue(value);
+  }
+  function showOrderResult(data) {
+    orderCompleted = true;
+    isSubmitting = false;
+    document.getElementById('paymentTitle').textContent = data.status === 'order_created' ? '订单已创建，等待支付' : '订单已创建';
+    document.getElementById('paymentMessage').textContent = `${data.message} 订单号 ${data.orderId}，支付单号 ${data.payNo}`;
+    const paymentLink = document.getElementById('paymentLink');
+    if (data.paymentUrl) { paymentLink.href = data.paymentUrl; paymentLink.classList.remove('d-none'); }
+    else { paymentLink.classList.add('d-none'); }
+    document.getElementById('paymentPanel').classList.remove('d-none');
+    orderMessage('订单已提交成功，请勿重复下单。', 'success');
+    document.getElementById('submitOrder').disabled = true;
+  }
+  function stopSchedulePolling() {
+    if (schedulePollTimer) clearInterval(schedulePollTimer);
+    schedulePollTimer = null;
+  }
+  function handleScheduledAttemptStatus(data) {
+    if (['created', 'created_payment_link_failed'].includes(data.attemptStatus)) {
+      stopSchedulePolling();
+      renderSchedule(null);
+      showOrderResult({
+        status: data.attemptStatus,
+        message: data.attemptStatus === 'created' ? '定时下单成功，请前往收银台支付。' : '订单已创建，但收银台链接生成失败。',
+        orderId: data.targetOrderId || '-',
+        payNo: data.payNo || '-',
+        paymentUrl: data.paymentUrl,
+      });
+      return true;
+    }
+    if (['failed', 'result_unknown', 'invalidated'].includes(data.attemptStatus)) {
+      stopSchedulePolling();
+      renderSchedule(null);
+      orderMessage(data.errorMessage || '定时下单执行失败，请重新确认商品后再试。', 'danger');
+      return true;
+    }
+    return false;
+  }
+  async function pollScheduleStatus() {
+    if (!attempt) return;
+    try {
+      const { data } = await fetchJson(`/api/orders/${attempt.id}/schedule`, {}, 10000);
+      if (!data.success) return;
+      if (data.scheduled) renderSchedule({ ...data, scheduled: true });
+      if (handleScheduledAttemptStatus(data)) return;
+      if (!data.scheduled && scheduledInfo && data.attemptStatus === 'prepared') {
+        stopSchedulePolling();
+        renderSchedule(null);
+        resetCaptcha(true);
+        orderMessage('定时预约已丢失，可能是服务重启或已在其他页面取消。请重新验证并预约。', 'danger');
+      } else if (data.attemptStatus === 'submitting') {
+        orderMessage('定时下单已开始，正在等待目标平台返回结果...', 'muted');
+      }
+    } catch (error) {
+      /* Keep polling; the order attempt remains available for a later read. */
+    }
+  }
+  function startSchedulePolling() {
+    stopSchedulePolling();
+    pollScheduleStatus();
+    schedulePollTimer = setInterval(pollScheduleStatus, 1000);
+  }
+  function consumeCaptcha() {
+    if (!captchaValidate) {
+      orderMessage('请先完成左侧图形验证，验证成功后再点击操作', 'warning');
+      document.getElementById('captchaContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return '';
+    }
+    return captchaValidate;
+  }
+  function resetCaptcha(showMessage = true) {
+    captchaValidate = '';
+    captchaVerifiedAt = 0;
+    setCaptchaState('请完成新的图形验证');
+    updateOrderButton();
+    if (captchaInstance) captchaInstance.refresh();
+    if (showMessage) orderMessage('请先完成上方新的图形验证，再继续操作', 'muted');
+  }
+  function startExpiryCountdown() {
+    if (expiryTimer) clearInterval(expiryTimer);
+    function update() {
+      if (!attempt) return;
+      const seconds = Math.max(0, Math.floor((Date.parse(attempt.expiresAt) - Date.now()) / 1000));
+      const el = document.getElementById('attemptExpiry');
+      el.textContent = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} 后失效` : '已失效';
+      el.className = `badge ${seconds ? 'text-bg-secondary' : 'text-bg-danger'} ms-auto`;
+      if (!seconds) updateOrderButton();
+    }
+    update();
+    expiryTimer = setInterval(update, 1000);
+  }
+  function maybeAutoSubmit() {
+    const manualOnly = document.getElementById('doNotAutoOrder').checked;
+    if (manualOnly || !autoSubmitArmed || isSubmitting || orderCompleted) return;
+    if (!attempt || !inviteBound || scheduledInfo || !captchaValidate) return;
+    submitOrder({ automatic: true });
+  }
+  function initCaptcha() {
+    if (captchaReady) return;
+    if (!window.initNECaptcha) { orderMessage('图形验证组件加载失败，请刷新页面', 'danger'); return; }
+    window.initNECaptcha({ captchaId, element: '#captchaContainer', mode: 'embed', onVerify(error, data) {
+      captchaValidate = data && data.validate ? data.validate : '';
+      captchaVerifiedAt = captchaValidate ? Date.now() : 0;
+      if (!captchaValidate) {
+        setCaptchaState('图形验证未完成', 'danger');
+        updateOrderButton();
+        return;
+      }
+      setCaptchaState('图形验证已通过，可以继续操作', 'success');
+      orderMessage('图形验证已通过，请点击对应操作按钮', 'success');
+      updateOrderButton();
+      maybeAutoSubmit();
+    } }, instance => {
+      captchaInstance = instance;
+      captchaReady = true;
+      updateOrderButton();
+    }, () => orderMessage('图形验证初始化失败，请刷新页面', 'danger'));
+  }
+  function renderAttempt(data) {
+    attempt = data.attempt;
+    captchaValidate = '';
+    captchaVerifiedAt = 0;
+    isSubmitting = false;
+    orderCompleted = false;
+    autoSubmitArmed = true;
+    renderSchedule(null);
+    setDefaultScheduleTime();
+    setCaptchaState('请完成新的图形验证');
+    updateOrderButton();
+    document.getElementById('assetName').textContent = attempt.assetName;
+    document.getElementById('variantName').textContent = `细类：${attempt.targetGoodsName || '<任意>'}`;
+    document.getElementById('listingId').textContent = attempt.listingId;
+    document.getElementById('tokenId').textContent = attempt.tokenId || '-';
+    document.getElementById('sellerName').textContent = attempt.sellerName || '-';
+    document.getElementById('remainingCount').textContent = formatNumber(attempt.remainingCount);
+    document.getElementById('totalPrice').textContent = `￥${formatNumber(attempt.totalPrice)}`;
+    document.getElementById('unitPrice').textContent = attempt.unitPrice === null ? '-' : `￥${formatNumber(attempt.unitPrice)}`;
+    const mode = attempt.priceMode === 'unit' ? '剩余资产单价' : '挂牌总价';
+    document.getElementById('ruleRange').textContent = attempt.sourceType === 'alert'
+      ? `${mode}提醒线：不高于 ￥${formatNumber(attempt.maxPrice)}`
+      : `${mode}：￥${formatNumber(attempt.minPrice)} – ￥${formatNumber(attempt.maxPrice)}`;
+    document.getElementById('orderAccount').textContent = `下单账号：${attempt.orderConnectionMobile}`;
+    setInviteStatus(data.invite.bound, data.invite.known, data.invite.message);
+    document.getElementById('orderContent').classList.remove('d-none');
+    document.getElementById('pageMessage').classList.add('d-none');
+    startExpiryCountdown();
+    if (captchaInstance) captchaInstance.refresh();
+    initCaptcha();
+  }
+  async function prepare() {
+    let payload;
+    if (Number.isInteger(ruleId) && ruleId > 0) {
+      payload = { ruleId };
+    } else if (Number.isInteger(monitorId) && monitorId > 0
+      && Number.isInteger(alertAssetId) && alertAssetId > 0
+      && (alertPriceMode === 'total' || alertPriceMode === 'unit')
+      && Number.isFinite(alertThresholdPrice) && alertThresholdPrice >= 0) {
+      payload = {
+        source: 'alert',
+        monitorId,
+        assetId: alertAssetId,
+        targetGoodsName: alertTargetGoodsName,
+        priceMode: alertPriceMode,
+        maxPrice: alertThresholdPrice,
+      };
+    } else if (productOrder && Number.isInteger(alertAssetId) && alertAssetId > 0
+      && (alertPriceMode === 'total' || alertPriceMode === 'unit')
+      && Number.isFinite(productMaxPrice) && productMaxPrice >= 0) {
+      payload = {
+        source: 'product',
+        assetId: alertAssetId,
+        targetGoodsName: alertTargetGoodsName,
+        priceMode: alertPriceMode,
+        maxPrice: productMaxPrice,
+        listingId: productListingId,
+      };
+    } else {
+      pageMessage('快速下单链接缺少商品或价格信息，请从价格监控提醒重新进入', 'danger');
+      return;
+    }
+    document.getElementById('reprepare').disabled = true;
+    pageMessage('正在重新核验具体挂牌、价格、剩余数量和邀请码状态...', 'info');
+    try {
+      const { response, data } = await fetchJson('/api/orders/prepare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }, 30000);
+      if (!response.ok || !data.success) throw new Error(data.message || '当前挂牌无法进入确认下单');
+      document.getElementById('paymentPanel').classList.add('d-none');
+      orderMessage('');
+      renderAttempt(data);
+    } catch (error) { pageMessage(error.message || '核验失败', 'danger'); } finally { document.getElementById('reprepare').disabled = false; }
+  }
+  async function sendInvite() {
+    if (!attempt) return;
+    const validate = consumeCaptcha();
+    if (!validate) return;
+    document.getElementById('sendInvite').disabled = true;
+    orderMessage('正在发送邀请码短信...', 'muted');
+    try {
+      const { response, data } = await fetchJson(`/api/orders/${attempt.id}/invite/send`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ captchaValidate: validate }),
+      });
+      if (!response.ok || !data.success) {
+        throw new Error(`${data.message || '邀请码发送失败'}${data.status ? `（${data.status}）` : ''}`);
+      }
+      orderMessage('邀请码短信已发送，请填写短信中的邀请码。', 'success');
+      document.getElementById('tradeCode').focus();
+    } catch (error) {
+      orderMessage(error.message || '邀请码发送失败，请重新完成图形验证后重试', 'danger');
+    } finally {
+      resetCaptcha(false);
+    }
+  }
+  document.getElementById('bindInvite').addEventListener('click', async () => {
+    if (!attempt) return;
+    const tradeCode = document.getElementById('tradeCode').value.trim();
+    if (!/^\d{4,8}$/.test(tradeCode)) return orderMessage('请输入短信中的 4–8 位邀请码', 'warning');
+    const button = document.getElementById('bindInvite');
+    button.disabled = true;
+    orderMessage('正在绑定邀请码...', 'muted');
+    try {
+      const { response, data } = await fetchJson(`/api/orders/${attempt.id}/invite/bind`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tradeCode }) });
+      if (!response.ok || !data.success) throw new Error(data.message || '邀请码绑定失败');
+      setInviteStatus(true);
+      document.getElementById('tradeCode').value = '';
+      orderMessage('邀请码绑定成功，可以继续创建订单。', 'success');
+    } catch (error) { orderMessage(error.message || '邀请码绑定失败', 'danger'); } finally { button.disabled = false; }
+  });
+  async function scheduleOrder() {
+    if (!attempt || !inviteBound || scheduledInfo) return;
+    const scheduledAtValue = document.getElementById('scheduledAt').value;
+    const scheduledAt = new Date(scheduledAtValue);
+    if (!scheduledAtValue || Number.isNaN(scheduledAt.getTime())) {
+      return orderMessage('请选择定时下单时间', 'warning');
+    }
+    const minutes = Number(document.getElementById('captchaValidityMinutes').value);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 10) {
+      return orderMessage('验证码有效期必须为 1–10 分钟', 'warning');
+    }
+    const captchaValidUntil = new Date((captchaVerifiedAt || Date.now()) + minutes * 60 * 1000);
+    if (scheduledAt.getTime() >= captchaValidUntil.getTime()) {
+      return orderMessage('下单时间必须早于验证码失效时间，请延长有效期或提前下单时间', 'warning');
+    }
+    if (!window.confirm(`将预约在 ${scheduledAt.toLocaleString('zh-CN', { hour12: false })} 自动创建真实订单：${attempt.assetName} / ${attempt.targetGoodsName}，挂牌 ${attempt.listingId}，总价 ￥${formatNumber(attempt.totalPrice)}。确定预约吗？`)) return;
+    const validate = consumeCaptcha();
+    if (!validate) return;
+    const button = document.getElementById('scheduleOrder');
+    button.disabled = true;
+    orderMessage('正在保存内存预约，准备定时下单...', 'muted');
+    try {
+      const { response, data } = await fetchJson(`/api/orders/${attempt.id}/schedule`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          captchaValidate: validate,
+          captchaValidUntil: captchaValidUntil.toISOString(),
+          scheduledAt: scheduledAt.toISOString(),
+          confirm: true,
+        }),
+      });
+      if (!response.ok || !data.success) throw new Error(data.message || '定时下单预约失败');
+      renderSchedule({ ...data, scheduled: true });
+      captchaValidate = '';
+      captchaVerifiedAt = 0;
+      setCaptchaState('验证码已用于定时预约');
+      orderMessage(`定时下单已预约：${formatScheduledTime(data.scheduledAt)}。到点后页面会自动显示订单结果和收银台链接。`, 'success');
+      startSchedulePolling();
+    } catch (error) {
+      orderMessage(error.message || '定时下单预约失败', 'danger');
+      updateOrderButton();
+    }
+  }
+  async function cancelSchedule() {
+    if (!attempt || !scheduledInfo) return;
+    const button = document.getElementById('cancelSchedule');
+    button.disabled = true;
+    try {
+      const { response, data } = await fetchJson(`/api/orders/${attempt.id}/schedule`, { method: 'DELETE' });
+      if (!response.ok || !data.success) throw new Error(data.message || '取消定时预约失败');
+      stopSchedulePolling();
+      renderSchedule(null);
+      resetCaptcha(true);
+      orderMessage('定时预约已取消，请重新完成图形验证后再操作。', 'success');
+    } catch (error) {
+      orderMessage(error.message || '取消定时预约失败', 'danger');
+    } finally {
+      button.disabled = false;
+    }
+  }
+  async function submitOrder({ automatic = false } = {}) {
+    if (!attempt || !inviteBound || isSubmitting || orderCompleted) return;
+    if (scheduledInfo) return orderMessage('该订单已有定时预约，请先取消预约再立即下单。', 'warning');
+    const validate = consumeCaptcha();
+    if (!validate) return;
+    isSubmitting = true;
+    const button = document.getElementById('submitOrder');
+    button.disabled = true;
+    orderMessage(automatic ? '图形验证已通过，正在自动创建订单...' : '正在创建订单，请勿重复操作...', 'muted');
+    try {
+      const { response, data } = await fetchJson(`/api/orders/${attempt.id}/submit`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ captchaValidate: validate, confirm: true }),
+      }, 30000);
+      if (!response.ok || !data.success) {
+        throw new Error(`${data.message || '创建订单失败'}${data.status ? `（${data.status}）` : ''}`);
+      }
+      captchaValidate = '';
+      showOrderResult(data);
+    } catch (error) {
+      isSubmitting = false;
+      autoSubmitArmed = false;
+      orderMessage(`${error.message || '创建订单失败'}${automatic ? '；自动下单已停止，请重新验证后手动点击下单' : '，请重新核验后再试'}`, 'danger');
+      resetCaptcha(false);
+      updateOrderButton();
+    }
+  }
+  document.getElementById('sendInvite').addEventListener('click', sendInvite);
+  document.getElementById('doNotAutoOrder').addEventListener('change', () => {
+    if (!document.getElementById('doNotAutoOrder').checked) autoSubmitArmed = true;
+    maybeAutoSubmit();
+  });
+  document.getElementById('submitOrder').addEventListener('click', () => submitOrder());
+  document.getElementById('scheduleOrder').addEventListener('click', scheduleOrder);
+  document.getElementById('cancelSchedule').addEventListener('click', cancelSchedule);
+  document.getElementById('scheduledAt').addEventListener('change', updateOrderButton);
+  document.getElementById('captchaValidityMinutes').addEventListener('input', updateOrderButton);
+  document.getElementById('reprepare').addEventListener('click', prepare);
+  window.addEventListener('beforeunload', () => {
+    if (expiryTimer) clearInterval(expiryTimer);
+    stopSchedulePolling();
+  });
+  requireAuth().then(async user => { if (!user) return; initShell('order-rules'); await prepare(); });
+</script>
+</body>
+</html>

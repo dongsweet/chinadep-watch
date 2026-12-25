@@ -12,6 +12,13 @@ class ConnectionHealth extends Subscription {
   }
 
   async subscribe() {
+    const marketSchedule = await this.ctx.service.marketSchedule.status();
+    if (!marketSchedule.open) {
+      if (this.ctx.logger && this.ctx.logger.debug) {
+        this.ctx.logger.debug('[connection-health] outside market hours (%s %s-%s), skipped', marketSchedule.localTime, marketSchedule.startTime, marketSchedule.endTime);
+      }
+      return;
+    }
     try {
       const results = await this.ctx.service.chinadepAssets.verifyAllConnections();
       const expired = results.filter(item => item.status === 'target_auth_expired').length;

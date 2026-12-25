@@ -81,21 +81,21 @@ class ChinadepAuthService extends Service {
       };
     }
 
-    if (payload.code === 1 || payload.success === true) {
-      const data = payload.data || {};
-      if (data.livingCheckUrl) {
-        return {
-          httpStatus: 202,
-          body: {
-            success: false,
-            status: 'challenge_required',
-            challengeType: 'living_check',
-            challengeUrl: data.livingCheckUrl,
-            message: 'complete the target site verification before continuing',
-          },
-        };
-      }
+    const data = payload.data || {};
+    if (data.livingCheckUrl || payload.livingCheckUrl) {
+      return {
+        httpStatus: 202,
+        body: {
+          success: false,
+          status: 'challenge_required',
+          challengeType: 'living_check',
+          challengeUrl: data.livingCheckUrl || payload.livingCheckUrl,
+          message: 'complete the target site verification before continuing',
+        },
+      };
+    }
 
+    if (payload.code === 1 || payload.success === true) {
       const token = data.token || data.accessToken || data.access_token;
       if (!token) {
         return {
@@ -173,15 +173,25 @@ class ChinadepAuthService extends Service {
     const { chinadep } = this.app.config;
     const url = `${chinadep.baseUrl}/sm/api/customer/anonymous/registerOrLoginByMobile`;
     const data = { mobile, code };
-    if (livingCheckReturnUrl) data.livingCheckReturnUrl = livingCheckReturnUrl;
+    const returnUrl = livingCheckReturnUrl || chinadep.livingCheckReturnUrl;
+    if (returnUrl) data.livingCheckReturnUrl = returnUrl;
     return this.normalizeLoginResponse(await this.request(url, data, deviceToken), mobile);
   }
 
-  async loginByPassword({ mobile, password, deviceToken }) {
+  async loginByPassword({ mobile, password, livingCheckReturnUrl, deviceToken }) {
     const { app } = this;
     const { chinadep } = app.config;
     const url = `${chinadep.baseUrl}/sm/api/api/auth/customerUser/loginByPassword`;
-    return this.normalizeLoginResponse(await this.request(url, { mobile, password }, deviceToken), mobile);
+    const data = { mobile, password };
+    const returnUrl = livingCheckReturnUrl || chinadep.livingCheckReturnUrl;
+    if (returnUrl) data.livingCheckReturnUrl = returnUrl;
+    return this.normalizeLoginResponse(await this.request(url, data, deviceToken), mobile);
+  }
+
+  async verifyLivingCheck({ token, mobile, deviceToken }) {
+    const { chinadep } = this.app.config;
+    const url = `${chinadep.baseUrl}/sm/api/customer/anonymous/verifyLivingCheck`;
+    return this.normalizeLoginResponse(await this.request(url, { token }, deviceToken, 'GET'), mobile);
   }
 }
 
