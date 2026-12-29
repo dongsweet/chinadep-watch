@@ -30,20 +30,27 @@ function createSubmitService(options = {}) {
   };
   service.updateAttempt = async (id, values) => updates.push(values);
   service.recordEvent = async (rule, attempt, status, message) => events.push({ status, message });
+  const paymentCalls = [];
   service.ctx = {
     service: {
       chinadepOrders: {
         async createOrder() {
           createCalls += 1;
-          return options.orderResult || { ok: true, orderId: 901, payNo: 'PAY-1' };
+          return options.orderResult || { ok: true, orderId: 901, payNo: 'PAY-1', payChannelId: 5 };
         },
-        async paymentUrl() {
-          return options.paymentResult || { ok: true, url: 'https://pay.test/checkout' };
+        async paymentUrl(...args) {
+          paymentCalls.push(args);
+          return options.paymentResult || {
+            ok: true,
+            payChannelId: 5,
+            payChannelName: '汇付支付',
+            url: 'https://pay.test/checkout',
+          };
         },
       },
     },
   };
-  return { service, updates, events, runs, getCreateCalls: () => createCalls };
+  return { service, updates, events, runs, paymentCalls, getCreateCalls: () => createCalls };
 }
 
 describe('service.orderExecution', () => {
@@ -193,11 +200,14 @@ describe('service.orderExecution', () => {
   });
 
   it('creates exactly one order attempt and returns the cashier URL', async () => {
-    const { service, updates, events, getCreateCalls } = createSubmitService();
+    const { service, updates, events, paymentCalls, getCreateCalls } = createSubmitService();
     const result = await service.submit('00000000-0000-4000-8000-000000000001', 'captcha-value');
     assert.equal(result.httpStatus, 200);
     assert.equal(result.body.status, 'order_created');
     assert.equal(result.body.paymentUrl, 'https://pay.test/checkout');
+    assert.equal(result.body.payChannelId, 5);
+    assert.equal(result.body.payChannelName, '汇付支付');
+    assert.equal(paymentCalls[0][4], 5);
     assert.equal(getCreateCalls(), 1);
     assert.equal(updates.at(-1).status, 'created');
     assert.equal(events.at(-1).status, 'order_created');

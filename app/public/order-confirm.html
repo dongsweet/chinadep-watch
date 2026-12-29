@@ -156,8 +156,9 @@
   function showOrderResult(data) {
     orderCompleted = true;
     isSubmitting = false;
-    document.getElementById('paymentTitle').textContent = data.status === 'order_created' ? '订单已创建，等待支付' : '订单已创建';
-    document.getElementById('paymentMessage').textContent = `${data.message} 订单号 ${data.orderId}，支付单号 ${data.payNo}`;
+    document.getElementById('paymentTitle').textContent = data.status === 'order_created' || data.status === 'created' ? '订单已创建，等待支付' : '订单已创建';
+    const channelSuffix = data.payChannelName ? `，支付渠道 ${data.payChannelName}` : '';
+    document.getElementById('paymentMessage').textContent = `${data.message} 订单号 ${data.orderId}，支付单号 ${data.payNo}${channelSuffix}`;
     const paymentLink = document.getElementById('paymentLink');
     if (data.paymentUrl) { paymentLink.href = data.paymentUrl; paymentLink.classList.remove('d-none'); }
     else { paymentLink.classList.add('d-none'); }

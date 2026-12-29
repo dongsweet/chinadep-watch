@@ -404,7 +404,7 @@ class OrderExecutionService extends Service {
     let payment = { ok: false, status: 'payment_link_failed', message: '订单已创建，但收银台链接生成失败' };
     try {
       payment = await this.ctx.service.chinadepOrders.paymentUrl(
-        active.credentials, result.orderId, result.payNo, active.attempt.listingId);
+        active.credentials, result.orderId, result.payNo, active.attempt.listingId, result.payChannelId);
     } catch (error) {
       this.app.logger.warn('[order-execution] payment link failed after order creation: %s', error.message);
     }
@@ -418,6 +418,12 @@ class OrderExecutionService extends Service {
     });
     await this.recordEvent(active.rule, active.attempt, 'order_created',
       payment.ok ? '订单已创建，等待用户支付' : '订单已创建，但收银台链接生成失败');
+    const payChannelId = payment.ok
+      ? (payment.payChannelId ?? result.payChannelId ?? null)
+      : (result.payChannelId ?? null);
+    const payChannelName = payment.ok && payment.payChannelName
+      ? payment.payChannelName
+      : (Number(payChannelId) === 5 ? '汇付支付' : (payChannelId ? '杉德支付' : null));
     return {
       httpStatus: 200,
       body: {
@@ -425,8 +431,10 @@ class OrderExecutionService extends Service {
         status: payment.ok ? 'order_created' : 'order_created_payment_link_failed',
         orderId: result.orderId,
         payNo: result.payNo,
+        payChannelId,
+        payChannelName,
         paymentUrl: payment.ok ? payment.url : null,
-        message: payment.ok ? '订单已创建，请前往收银台支付' : payment.message,
+        message: payment.ok ? `订单已创建，请前往${payChannelName || '收银台'}支付` : payment.message,
       },
     };
   }

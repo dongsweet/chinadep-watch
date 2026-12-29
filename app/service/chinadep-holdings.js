@@ -221,7 +221,6 @@ class ChinadepHoldingsService extends Service {
     const data = {
       goodsChainId,
       listedPrice,
-      payChannelId: 2,
       removeDays,
     };
     if (livingCheckToken) data.livingCheckToken = livingCheckToken;

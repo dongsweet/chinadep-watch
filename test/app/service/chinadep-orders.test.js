@@ -16,8 +16,8 @@ function createService(responses) {
         paymentBaseUrl: 'https://pay.test',
         orderReturnUrl: 'https://target.test/#/order',
       },
-      logger: { warn() {} },
     },
+    logger: { warn() {} },
     async curl(url, options) {
       calls.push({ url, options });
       return responses[index++];
@@ -52,19 +52,68 @@ describe('service.chinadepOrders', () => {
     assert.deepStrictEqual(calls[1].options.data, { assetsId: 71, tradeCode: '123456' });
   });
 
-  it('creates an order and returns a cashier URL', async () => {
+  it('creates an order and returns a Sand cashier URL by default', async () => {
     const { service, calls } = createService([
-      { status: 200, data: { code: 1, data: { id: 901, payNo: 'PAY-1' } } },
+      { status: 200, data: { code: 1, data: { id: 901, payNo: 'PAY-1', payChannelId: 2 } } },
       { status: 200, data: { code: 1, data: 'cashier-code' } },
     ]);
     const order = await service.createOrder(credentials, 63037, 'order-captcha');
-    assert.deepStrictEqual(order, { ok: true, orderId: 901, payNo: 'PAY-1' });
+    assert.deepStrictEqual(order, { ok: true, orderId: 901, payNo: 'PAY-1', payChannelId: 2 });
     assert.deepStrictEqual(calls[0].options.data, {
       goodsChainId: 63037, captchaId: 'captcha-id', validate: 'order-captcha',
     });
-    const payment = await service.paymentUrl(credentials, 901, 'PAY-1', 63037);
+    const payment = await service.paymentUrl(credentials, 901, 'PAY-1', 63037, order.payChannelId);
+    assert.equal(payment.ok, true);
+    assert.equal(payment.payChannelId, 2);
+    assert.equal(payment.payChannelName, '杉德支付');
     assert.equal(payment.url, 'https://pay.test/payment/?code=cashier-code&payNo=PAY-1');
     assert.equal(calls[1].url, 'https://target.test/sm/api/sand/cashier/create/order/param/code');
+    assert.equal(calls[1].options.data.returnUrl, 'https://target.test/#/order?id=901&goodsChainId=63037');
+  });
+
+  it('uses the HuiFu cashier endpoint and landing URL when payChannelId is 5', async () => {
+    const { service, calls } = createService([
+      { status: 200, data: { code: 1, data: { id: 62280, payNo: 'PB9038', payChannelId: 5 } } },
+      { status: 200, data: { code: 1, data: 'hf-code-123' } },
+    ]);
+    const order = await service.createOrder(credentials, 63037, 'order-captcha');
+    assert.deepStrictEqual(order, { ok: true, orderId: 62280, payNo: 'PB9038', payChannelId: 5 });
+
+    const payment = await service.paymentUrl(credentials, 62280, 'PB9038', 63037, order.payChannelId);
+    assert.equal(payment.ok, true);
+    assert.equal(payment.payChannelId, 5);
+    assert.equal(payment.payChannelName, '汇付支付');
+    assert.equal(payment.url, 'https://target.test/#/pages/land/cashier?c=hf-code-123');
+    assert.equal(calls[1].url, 'https://target.test/sm/api/hf/cashier/create/order/param/code');
+    assert.deepStrictEqual(calls[1].options.data, {
+      orderId: 62280,
+      orderPaymentNo: 'PB9038',
+      returnUrl: 'https://target.test/#/order?id=62280&goodsChainId=63037&src=hf',
+    });
+  });
+
+  it('falls back to HuiFu cashier when payChannelId is omitted and Sand reports a channel change', async () => {
+    const { service, calls } = createService([
+      { status: 200, data: { code: 0, status: '5001', msg: '该资产的支付渠道已调整，暂时无法购买' } },
+      { status: 200, data: { code: 1, data: 'hf-fallback-code' } },
+    ]);
+    const payment = await service.paymentUrl(credentials, 62280, 'PB9038', 63037);
+    assert.equal(payment.ok, true);
+    assert.equal(payment.payChannelId, 5);
+    assert.equal(payment.payChannelName, '汇付支付');
+    assert.equal(payment.url, 'https://target.test/#/pages/land/cashier?c=hf-fallback-code');
+    assert.equal(calls[0].url, 'https://target.test/sm/api/sand/cashier/create/order/param/code');
+    assert.equal(calls[1].url, 'https://target.test/sm/api/hf/cashier/create/order/param/code');
+  });
+
+  it('reports wallet_not_opened when HuiFu returns status 3020 or 3043', async () => {
+    const { service } = createService([
+      { status: 200, data: { code: 0, status: '3020', msg: '未开通钱包' } },
+    ]);
+    const result = await service.paymentUrl(credentials, 62280, 'PB9038', 63037, 5);
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 'wallet_not_opened');
+    assert.equal(result.code, '3020');
   });
 
   it('treats a missing order identifier as an uncertain result', async () => {

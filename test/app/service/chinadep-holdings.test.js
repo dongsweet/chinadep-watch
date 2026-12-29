@@ -128,7 +128,7 @@ describe('service.chinadepHoldings', () => {
     assert.equal(app.lastRequest.options.data.goodsChainId, 9001);
   });
 
-  it('lists an asset with the confirmed price, channel and validity', async () => {
+  it('lists an asset with the confirmed price and validity without hardcoding a legacy channel', async () => {
     const { service, app } = createService({ status: 200, data: { code: 1, msg: '上架成功' } });
     const result = await service.listForSale(credentials, {
       goodsChainId: 9001, listedPrice: 1888.5, removeDays: 30, livingCheckToken: 'living-token',
@@ -140,7 +140,6 @@ describe('service.chinadepHoldings', () => {
     assert.deepStrictEqual(app.lastRequest.options.data, {
       goodsChainId: 9001,
       listedPrice: 1888.5,
-      payChannelId: 2,
       removeDays: 30,
       livingCheckToken: 'living-token',
     });
