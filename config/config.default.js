@@ -39,10 +39,17 @@ module.exports = appInfo => {
     maxDays: 7,
   };
 
+  const rawSessionDays = Number(process.env.SESSION_MAX_AGE_DAYS || 30);
+  const sessionDays = Number.isFinite(rawSessionDays) && rawSessionDays >= 1
+    ? Math.min(365, Math.floor(rawSessionDays))
+    : 30;
+
   config.session = {
     key: 'chinadep.sid',
-    maxAge: 24 * 60 * 60 * 1000,
+    maxAge: sessionDays * 24 * 60 * 60 * 1000,
     httpOnly: true,
+    encrypt: true,
+    renew: true,
     sameSite: 'lax',
     secure: process.env.COOKIE_SECURE === 'true',
   };

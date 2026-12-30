@@ -16,6 +16,8 @@ describe('runtime configuration', () => {
     assert.equal(config.logrotator.maxFiles, 3);
     assert(config.logrotator.filesRotateBySize.includes('common-error.log'));
     assert(config.logrotator.filesRotateBySize.includes('egg-agent.log'));
+    assert.equal(config.session.maxAge, 30 * 24 * 60 * 60 * 1000);
+    assert.equal(config.session.renew, true);
   });
 
   it('keeps container logs on tmpfs while revalidating static pages', () => {

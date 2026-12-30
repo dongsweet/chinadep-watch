@@ -34,6 +34,7 @@ services:
       FEISHU_REQUEST_TIMEOUT: ${FEISHU_REQUEST_TIMEOUT:-10000}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      SESSION_MAX_AGE_DAYS: ${SESSION_MAX_AGE_DAYS:-30}
       SQLITE_PATH: /data/chinadep-watch.sqlite3
     volumes:
       - ./data:/data
