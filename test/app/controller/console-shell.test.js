@@ -56,4 +56,25 @@ describe('mobile console shell', () => {
     assert(settings.text.includes('class="settings-channel h-100"'));
     assert.equal(settings.text.includes('col-xl-7'), false);
   });
+
+  it('serves local vendor assets without blocking on external jsdelivr CDN and preserves login next URL', async () => {
+    const pages = [ '/order-confirm.html', '/monitoring.html', '/login.html', '/products.html' ];
+    for (const pagePath of pages) {
+      const page = await app.httpRequest().get(pagePath).expect(200);
+      assert.equal(page.text.includes('cdn.jsdelivr.net'), false, `${pagePath} should not block on cdn.jsdelivr.net`);
+    }
+    await app.httpRequest().get('/vendor/bootstrap@5.3.3/dist/css/bootstrap.min.css').expect(200);
+    await app.httpRequest().get('/vendor/admin-lte@4.0.0-beta3/dist/css/adminlte.min.css').expect(200);
+    await app.httpRequest().get('/vendor/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css').expect(200);
+    await app.httpRequest().get('/vendor/tabulator-tables@6.4.0/dist/js/tabulator.min.js').expect(200);
+
+    const confirm = await app.httpRequest().get('/order-confirm.html').expect(200);
+    assert(confirm.text.includes('id="neCaptchaScript"'));
+    assert(confirm.text.includes('async'));
+
+    const login = await app.httpRequest().get('/login.html').expect(200);
+    assert(login.text.includes('function safeNextUrl()'));
+    const redirect = await app.httpRequest().get('/login?next=%2Forder-confirm.html%3FmonitorId%3D1').expect(302);
+    assert.equal(redirect.headers.location, '/login.html?next=%2Forder-confirm.html%3FmonitorId%3D1');
+  });
 });

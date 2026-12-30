@@ -8,7 +8,8 @@ class DashboardController extends Controller {
   }
 
   async loginPage() {
-    this.ctx.redirect('/login.html');
+    const query = this.ctx.querystring ? `?${this.ctx.querystring}` : '';
+    this.ctx.redirect(`/login.html${query}`);
   }
 
   async accountsPage() {

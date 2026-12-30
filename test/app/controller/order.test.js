@@ -31,6 +31,7 @@ describe('live order confirmation endpoints', () => {
   it('links active price alerts to quick order without requiring a saved order rule', async () => {
     const monitorPage = await app.httpRequest().get('/monitoring.html').expect(200);
     assert(monitorPage.text.includes('function alertOrderHref(alert)'));
+    assert(monitorPage.text.includes('alert.monitorId ?? alert.id'));
     assert(monitorPage.text.includes('快速下单'));
     assert(monitorPage.text.includes('/order-confirm.html?'));
 

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>登录 - Chinadep Watch</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@4.0.0-beta3/dist/css/adminlte.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/vendor/admin-lte@4.0.0-beta3/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 <body class="login-page bg-body-secondary">
   <div class="login-box">
@@ -30,13 +30,17 @@
     </div>
   </div>
   <script>
-    fetch('/api/auth/me').then(r => { if (r.ok) location.href = '/'; });
+    function safeNextUrl() {
+      const next = new URLSearchParams(location.search).get('next') || '';
+      return /^\/(?!\/)/.test(next) ? next : '/';
+    }
+    fetch('/api/auth/me', { cache: 'no-store' }).then(r => { if (r.ok) location.href = safeNextUrl(); });
     document.getElementById('loginForm').addEventListener('submit', async event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(form)) });
       const data = await response.json();
-      if (response.ok) location.href = '/';
+      if (response.ok) location.href = safeNextUrl();
       else document.getElementById('error').textContent = data.message || '登录失败';
     });
   </script>

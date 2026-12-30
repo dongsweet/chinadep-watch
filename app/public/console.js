@@ -28,9 +28,32 @@
     }
   }
 
+  function loginRedirectUrl() {
+    const target = `${location.pathname || ''}${location.search || ''}`;
+    if (!target || target === '/login' || target === '/login.html') return '/login.html';
+    return `/login.html?next=${encodeURIComponent(target)}`;
+  }
+
   async function requireAuth() {
-    const response = await fetch('/api/auth/me');
-    if (!response.ok) { location.href = '/login'; return null; }
+    let response;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await fetch('/api/auth/me', { cache: 'no-store' });
+        break;
+      } catch (error) {
+        if (attempt === 1) {
+          const message = document.getElementById('pageMessage');
+          if (message) {
+            message.className = 'alert alert-danger';
+            message.textContent = '无法连接服务以验证登录状态，请点击刷新重试。';
+            message.classList.remove('d-none');
+          }
+          return null;
+        }
+        await new Promise(resolve => setTimeout(resolve, 400));
+      }
+    }
+    if (!response.ok) { location.href = loginRedirectUrl(); return null; }
     const data = await response.json();
     const userName = document.getElementById('userName');
     if (userName) userName.textContent = data.user.displayName || data.user.username;
@@ -157,8 +180,9 @@
   }
 
   function monitorOrderUrl(alert) {
+    const monitorId = alert.monitorId ?? alert.id;
     const params = new URLSearchParams({
-      monitorId: String(alert.monitorId),
+      monitorId: String(monitorId),
       assetId: String(alert.assetId),
       priceMode: alert.orderPriceMode || alert.priceMode,
       thresholdPrice: String(alert.orderThresholdPrice ?? alert.thresholdPrice),
