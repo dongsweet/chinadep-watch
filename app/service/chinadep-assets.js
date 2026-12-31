@@ -275,7 +275,7 @@ class ChinadepAssetsService extends Service {
       FROM target_assets a LEFT JOIN target_connections c ON c.id = a.target_connection_id
       LEFT JOIN asset_monitors m ON m.asset_id = a.id AND m.target_goods_name IS NULL
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-      ORDER BY a.enabled DESC, a.updated_at DESC, a.id DESC`;
+      ORDER BY a.target_asset_id DESC, a.id DESC`;
     const rows = await new Promise((resolve, reject) => {
       this.app.database.all(sql, params, (error, result) => error ? reject(error) : resolve(result));
     });

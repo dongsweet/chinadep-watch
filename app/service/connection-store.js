@@ -161,7 +161,7 @@ class ConnectionStoreService extends Service {
         CASE WHEN status = 'authenticated' AND last_error IS NOT NULL THEN 'error' ELSE status END AS status,
         last_login_at AS lastLoginAt,
         last_verified_at AS lastVerifiedAt, last_error AS lastError, updated_at AS updatedAt
-        FROM target_connections ORDER BY updated_at DESC`, (error, rows) => {
+        FROM target_connections ORDER BY id ASC`, (error, rows) => {
         if (error) return reject(error);
         resolve(rows.map(row => {
           const roles = parseRoles(row.roles);

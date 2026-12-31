@@ -185,7 +185,7 @@ describe('service.monitor', () => {
     assert.equal(result.lastCheckedAt, '2026-09-01T00:01:00.000Z');
   });
 
-  it('keeps the monitor list order stable across price checks', async () => {
+  it('keeps the monitor list order stable across price checks and enable toggles', async () => {
     const sqls = [];
     const service = new MonitorService({ app: {} });
     service.app.database = {
@@ -195,8 +195,9 @@ describe('service.monitor', () => {
       },
     };
     await service.list();
-    assert(sqls[0].includes('ORDER BY m.enabled DESC, m.created_at DESC, m.id DESC'));
+    assert(sqls[0].includes('ORDER BY m.created_at DESC, m.id DESC'));
     assert.equal(sqls[0].includes('m.updated_at DESC'), false);
+    assert.equal(sqls[0].includes('m.enabled DESC'), false);
   });
 
   it('notifies when a monitor first crosses below its threshold', async () => {

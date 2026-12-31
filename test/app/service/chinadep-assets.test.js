@@ -36,6 +36,9 @@ describe('service.chinadepAssets', () => {
     const assets = await service.list();
 
     assert(assetQuery.includes('LEFT JOIN asset_monitors'));
+    assert(assetQuery.includes('ORDER BY a.target_asset_id DESC, a.id DESC'));
+    assert.equal(assetQuery.includes('a.updated_at DESC'), false);
+    assert.equal(assetQuery.includes('a.enabled DESC'), false);
     assert.deepStrictEqual(assets[0].variants, ['测试细类']);
     assert.equal(assets[0].buyNowPrice, 1800);
     assert.equal(assets[0].buyNowListingId, 63037);

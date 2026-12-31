@@ -229,4 +229,21 @@ describe('service.connectionStore', () => {
     assert.deepStrictEqual(await service.markAuthExpired('13900123412'), { changed: false });
     assert.deepStrictEqual(notifications, [{ connectionId: 7, mobile: '13900123412' }]);
   });
+
+  it('keeps the connection list order stable across logins, logouts and role changes', async () => {
+    const sqls = [];
+    const service = new ConnectionStoreService({
+      app: {
+        database: {
+          all(sql, callback) {
+            sqls.push(sql);
+            callback(null, []);
+          },
+        },
+      },
+    });
+    await service.list();
+    assert(sqls[0].includes('ORDER BY id ASC'));
+    assert.equal(sqls[0].includes('updated_at DESC'), false);
+  });
 });

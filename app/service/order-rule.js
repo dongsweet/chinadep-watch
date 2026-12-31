@@ -49,7 +49,7 @@ class OrderRuleService extends Service {
       c.mobile AS orderConnectionMobile
       FROM order_rules r JOIN target_assets a ON a.id = r.asset_id
       LEFT JOIN target_connections c ON c.id = r.order_connection_id
-      ORDER BY r.enabled DESC, r.updated_at DESC, r.id DESC`);
+      ORDER BY r.created_at DESC, r.id DESC`);
     const monitors = await this.queryAll(`SELECT id, asset_id AS assetId,
       target_goods_name AS targetGoodsName, interval_seconds AS intervalSeconds
       FROM asset_monitors WHERE enabled = 1 ORDER BY interval_seconds, id`);

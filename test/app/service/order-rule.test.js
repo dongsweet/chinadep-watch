@@ -198,4 +198,17 @@ describe('service.orderRule', () => {
     assert.equal(events[0].status, 'live_order_confirmation_required');
     assert.match(events[0].message, /确认页/);
   });
+
+  it('keeps the order-rule list order stable across edits, checks and enable toggles', async () => {
+    const sqls = [];
+    const service = new OrderRuleService({ app: {} });
+    service.queryAll = async sql => {
+      sqls.push(sql);
+      return [];
+    };
+    await service.list();
+    assert(sqls[0].includes('ORDER BY r.created_at DESC, r.id DESC'));
+    assert.equal(sqls[0].includes('r.updated_at DESC'), false);
+    assert.equal(sqls[0].includes('r.enabled DESC'), false);
+  });
 });

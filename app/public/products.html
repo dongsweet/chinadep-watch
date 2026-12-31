@@ -171,7 +171,11 @@
         .some(value => String(value || '').toLowerCase().includes(query)));
       document.getElementById('assetCount').textContent = allAssets.length;
       document.getElementById('boardAssetCount').textContent = allAssets.filter(asset => asset.tradeBoard === 1).length;
-      document.getElementById('lastSyncedAt').textContent = allAssets[0] ? formatDate(allAssets[0].lastSyncedAt) : '-';
+      const latestSyncedAt = allAssets.reduce((latest, asset) => {
+        if (!asset.lastSyncedAt || (latest && asset.lastSyncedAt <= latest)) return latest;
+        return asset.lastSyncedAt;
+      }, null);
+      document.getElementById('lastSyncedAt').textContent = latestSyncedAt ? formatDate(latestSyncedAt) : '-';
       const list = document.getElementById('assetsList');
       list.innerHTML = assets.length ? assets.map(asset => `
         <tr id="asset-row-${escapeHtml(asset.id)}">

@@ -58,7 +58,7 @@ class MonitorService extends Service {
         a.trade_board AS tradeBoard, c.mobile AS connectionMobile
         FROM asset_monitors m JOIN target_assets a ON a.id = m.asset_id
         LEFT JOIN target_connections c ON c.id = a.target_connection_id
-        ${where} ORDER BY m.enabled DESC, m.created_at DESC, m.id DESC`, params, (error, rows) => {
+        ${where} ORDER BY m.created_at DESC, m.id DESC`, params, (error, rows) => {
         if (error) return reject(error);
         resolve(rows.map(row => ({
           ...row,
